@@ -2,6 +2,7 @@ import re
 
 from anvil import *
 import anvil.js
+import anvil.server
 from anvil.js import window
 
 from ._anvil_designer import HomeTemplate
@@ -26,12 +27,27 @@ class Home(HomeTemplate):
         state.set_control_attr(self.code_box, "spellcheck", "false")
         state.set_control_attr(self.code_box, "aria-label", "Camp code")
         self._set_mode(self.mode)
+        self.sales_part.visible = False   # hosted game nights: only with the App Secret sales_link
         mc.E.homeSky()
 
     @handle("", "show")
     def form_show(self, **event_args):
         if not self.name_box.text:
             window.setTimeout(lambda: state.focus(self.name_box), 50)
+        self._show_sales()
+
+    def _show_sales(self):
+        """Hosted game nights (sold by hand): shown only when the App Secret sales_link is set."""
+        if getattr(self, "_sales_done", False):
+            return
+        self._sales_done = True
+        try:
+            url = anvil.server.call_s("sales_link")
+        except Exception:
+            url = None
+        if url:
+            state.set_attr(self.sales_link, "href", url)
+        self.sales_part.visible = bool(url)
 
     def scroll_to_watch(self):
         anvil.js.get_dom_node(self.watch).scrollIntoView()

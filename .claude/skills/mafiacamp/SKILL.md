@@ -64,6 +64,10 @@ covers (asleep / ghost / connecting / camera off) from the same rule. The server
 - **New phase timer/setting:** DEFAULT_SETTINGS + ALLOWED (server), chips() in PANEL.lobby, phaseTotal() (client).
 - **Change video quality:** getMedia() constraints and tune() maxBitrate in mafia.js. 10 players = 9 uploads each.
 
+- **Hosted game nights (sold by hand, branch `payments`):** `server_code/Sales.py` `sales_link()` reads the App Secret
+  `sales_link` (https only, else None); Pages/Home shows `sales_part` only when it returns a link. Change the text in
+  the Home template; never gate play.
+
 ## Gotchas
 
 - Don't raise inside an `@tables.in_transaction` function to signal a normal outcome: Anvil rolls the transaction back

@@ -31,4 +31,15 @@ st = anvil.server.call("legal_state")
 assert st.get("signedIn") is False, st
 print("legal_state ok")
 
+# Hosted game nights (Sales.py): hidden without the App Secret sales_link, shown with an https link only.
+import anvil.secrets  # noqa: E402
+from app import Sales  # noqa: E402,F401
+assert anvil.server.call("sales_link") is None
+anvil.secrets.SECRETS["sales_link"] = "javascript:alert(1)"
+assert anvil.server.call("sales_link") is None
+anvil.secrets.SECRETS["sales_link"] = " https://buy.stripe.com/test_123 "
+assert anvil.server.call("sales_link") == "https://buy.stripe.com/test_123"
+del anvil.secrets.SECRETS["sales_link"]
+print("sales_link ok")
+
 runpy.run_path(str(HERE / "test_game.py"), run_name="__main__")

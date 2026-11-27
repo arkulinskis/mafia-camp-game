@@ -46,6 +46,12 @@ tools/                   check.py (validator, JS, assets, server tests), ui_test
 
 Tables: `rooms` (code, host, phase + timer, settings, the whole game as one simpleObject) and `players` (room, secret token, public pid, name, seat, call id, mic/cam state, last seen), and `signals` (one-time call set-up notes between two players, deleted when read or after 2 minutes). Camps untouched for 24 hours are deleted when a new camp starts.
 
+## Hosted game nights ($299, sold by hand)
+
+When the App Secret `sales_link` holds a https link (a Stripe Payment Link or booking page), the Home page shows a
+"For teams" section with **Book a hosted game night for your team ($299)**. Without it nothing changes. Server:
+`server_code/Sales.py` (`sales_link()`, public, returns the link or None). Play is never touched.
+
 ## Opening it in Anvil
 
 Anvil editor → Create app → **Clone from GitHub** → this repo's URL. After pulling a version with new tables, accept the **Schema Mismatch** alert with "The schema of the source code is correct".
