@@ -166,8 +166,8 @@
   // browser (never into the call), kept quiet, and dips further while people talk (day + vote). The Sounds button
   // turns it off with the chimes.
   var PHASE_MUSIC = {
-    lobby: ['midwest-western'], roles: ['waves'], night: ['spiralis'], dawn: ['bright-road'], day: ['bright-road'],
-    vote: ['dark-terrain'], verdict: ['waves'], over: ['nailed-it', 'midwest-western']
+    lobby: ['midwest-western', 'a-boy-and-his-friends'], roles: ['waves'], night: ['spiralis', 'the-labyrinth'], dawn: ['bright-road', 'coming-home'], day: ['bright-road', 'coming-home'],
+    vote: ['dark-terrain', 'insurgence'], verdict: ['waves', 'rescue-gone-wrong'], over: ['nailed-it', 'paving-a-way', 'midwest-western']
   };
   function music(phase) {
     var M = window.ArkMusic;
