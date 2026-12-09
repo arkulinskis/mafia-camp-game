@@ -57,7 +57,7 @@ SEO = {
    "Yes, it is the classic Mafia / Werewolf social deduction game, set at a summer camp."
   ]
  ],
- "site": "https://mafia-camp-game.anvil.app",
+ "site": "https://mafiacamp.arvifun.com",
  "updated": "2026-11-16",
  "icon": "logo.png",
  "colors": {

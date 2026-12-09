@@ -6,7 +6,7 @@
 around them with an offset instead of whole files.
 
 **What it is:** A video party game for 3 to 10 friends: everyone joins one video call in the browser, gets a secret role and plays Mafia (Werewolf) at Camp Moonlake. No accounts.
-**Live:** https://mafia-camp-game.anvil.app · **Repo:** github.com/arkulinskis/mafia-camp-game · **Layout:** native Anvil Forms · **Deploy:** master
+**Live:** https://mafiacamp.arvifun.com · **Repo:** github.com/arkulinskis/mafia-camp-game · **Layout:** native Anvil Forms · **Deploy:** master
 **Guide** (workflow, design rules, product knowledge): `.claude/skills/mafiacamp/SKILL.md`
 
 ## How to change it

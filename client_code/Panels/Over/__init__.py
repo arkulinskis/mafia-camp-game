@@ -6,7 +6,7 @@ from ._anvil_designer import OverTemplate
 from ... import mc, state
 
 HEADLINES = {"town": "🏕️ The Campers win!", "mafia": "🔪 The Mafia win!", "prankster": "🤡 The Prankster wins!"}
-APP_URL = "https://mafia-camp-game.anvil.app"
+APP_URL = "https://mafiacamp.arvifun.com"
 
 
 class Over(OverTemplate):
