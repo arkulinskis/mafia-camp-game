@@ -55,6 +55,7 @@ def bridge(action, payload_json):
     except Exception as e:
         if type(e).__name__ == "SessionExpiredError":
             return json.dumps({"ok": False, "error": "Your session expired. Reloading...", "code": "session"})
+        print("mc_api %s failed: %r" % (action, e))
         return json.dumps({"ok": False, "error": "Connection hiccup. Trying again...", "code": "network"})
 
 
