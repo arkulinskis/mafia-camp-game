@@ -245,6 +245,8 @@ html[data-sky="day"] .scene .pines { background: #2f6b4f; }
 }
 .ytf .ytf-cover:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .ytf .ytf-len { position: absolute; right: 10px; bottom: 10px; background: rgba(0, 0, 0, .78); color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1.3; padding: 3px 7px; border-radius: 5px; }
+.ytf .ytf-cap { margin: 0 0 8px; font-weight: 700; }
+.ytf .ytf-cap-2 { margin-top: 18px; }
 .ytf .ytf-note { font-size: 13px; color: var(--muted); margin: 10px 2px 0; }
 @media (max-width: 800px) { .ytf .ytf-in { grid-template-columns: minmax(0, 1fr); gap: 22px; } }
 @media (max-width: 480px) { .ytf .ytf-play svg { width: 56px; height: 40px; } }
