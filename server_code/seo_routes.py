@@ -58,7 +58,89 @@ SEO = {
   ]
  ],
  "site": "https://mafiacamp.arvifun.com",
- "updated": "2026-12-09",
+ "guides": [
+  {
+   "path": "/how-to-play-mafia-online",
+   "title": "How to play Mafia online with friends: rules and roles",
+   "description": "The rules of Mafia (Werewolf) for a video call: how many Mafia you need for 3 to 10 players, what happens each night and day, and tips for a good game.",
+   "intro": [
+    "Mafia, also called Werewolf, is a game of lying to your friends. A few players are secretly the Mafia. Everyone else has to work out who they are before it is too late. It works very well on a video call, because the whole game is watching faces."
+   ],
+   "sections": [
+    {
+     "h2": "How many Mafia do you need?",
+     "paras": [
+      "Too many and the town never has a chance; too few and the game drags. Mafia Camp uses these numbers:"
+     ],
+     "table": {
+      "head": [
+       "Players",
+       "Mafia",
+       "What it feels like"
+      ],
+      "rows": [
+       [
+        "3 to 5",
+        "1",
+        "Quick rounds, good for learning"
+       ],
+       [
+        "6 to 9",
+        "2",
+        "The classic game, with real alliances"
+       ],
+       [
+        "10",
+        "3",
+        "Loud, long and suspicious"
+       ]
+      ]
+     }
+    },
+    {
+     "h2": "One round, step by step",
+     "paras": [
+      "Night: everyone is silent. The Mafia agree on someone to remove, and players with special roles act in secret.",
+      "Dawn: the group learns what happened in the night.",
+      "Day: everyone argues. Who was quiet? Who accused too quickly?",
+      "Vote: the group picks someone to send home. Then night falls again.",
+      "The town wins when every Mafia member is out. The Mafia win when the others can no longer outvote them."
+     ]
+    },
+    {
+     "h2": "The roles",
+     "paras": [
+      "Campers have no power except their vote and their judgement. In the classic game a healer can protect someone at night and an investigator can check one player; at Camp Moonlake these are the Camp Nurse and the Ranger. Mafia Camp also has an optional Prankster for groups who know the game."
+     ]
+    },
+    {
+     "h2": "Tips for a better game on video",
+     "paras": [
+      "Keep cameras on and faces lit: a dark tile is an unfair advantage.",
+      "Set a timer for the day talk. Three to five minutes keeps people sharp.",
+      "If you are Mafia, accuse someone early but mildly. If you are not, ask people to explain their vote.",
+      "Agree that players who are out do not give hints. In Mafia Camp the call handles it: players who are out talk only with the other ghosts, and at night the Mafia see and hear only each other."
+     ]
+    }
+   ],
+   "faq": [
+    [
+     "Do we need a moderator?",
+     "In the living-room version, yes: someone runs the nights. In Mafia Camp the game does it, so everyone can play."
+    ],
+    [
+     "Can you play Mafia with 3 or 4 people?",
+     "Yes, with one Mafia member. Games are short, so play several in a row."
+    ]
+   ]
+  }
+ ],
+ "hub": [
+  "ArviFun",
+  "https://arvifun.com/",
+  "Games, creative studios and apps for doing things together with friends and family."
+ ],
+ "updated": "2026-12-23",
  "icon": "logo.png",
  "colors": {
   "bg": "#0d1530",
@@ -143,6 +225,8 @@ def llms_txt(o):
     pages = [[g["title"], g["path"]] for g in guides()] + list(s.get("pages") or [])
     if pages:  # more pages worth reading: [title, path]
         out += ["## Pages", ""] + ["- [%s](%s%s)" % (n, o, p) for n, p in pages] + [""]
+    for sec in s.get("hub_sections") or []:
+        out += ["## %s" % sec["name"], ""] + ["- [%s](%s): %s" % (n, u, d) for n, u, d in sec["apps"]] + [""]
     if s.get("same_as"):
         out += ["## %s elsewhere" % s["name"], ""] + ["- %s" % u for u in s["same_as"]] + [""]
     if s.get("keywords"):
@@ -314,9 +398,22 @@ Questions: <a href="mailto:arkvital@outlook.com">arkvital@outlook.com</a>. A sho
        "desc": e(s["description"]), "kw": e(", ".join(s.get("keywords", []))), "o": e(o), "icon": e(s.get("icon", "og-image.png")),
        "ld": _ld(o), "style": _style(), "title": e(s["title"]), "paras": paras, "who": who,
        "dis": ("<p>%s</p>" % e(s["disambiguation"])) if s.get("disambiguation") else "",
-       "guide_block": _guide_list(o) + "\n" if guides() else "",
+       "guide_block": (_guide_list(o) + "\n" if guides() else "") + _apps_list() + _hub_link(),
        "feat_block": ("<h2>What you can do</h2><ul>%s</ul>" % feats) if feats else "",
        "faq_block": ("<h2>Questions</h2>%s" % faq) if faq else ""}
+
+
+def _apps_list():
+    """Hub sites only (from portfolio.json): plain links to every app of the hub, so crawlers find them without JavaScript."""
+    e = html.escape
+    return "".join("<h2>%s</h2><ul>%s</ul>\n" % (e(sec["name"]), "".join(
+        '<li><a href="%s">%s</a>: %s</li>' % (e(u), e(n), e(d)) for n, u, d in sec["apps"])) for sec in SEO.get("hub_sections") or [])
+
+
+def _hub_link():
+    """Apps that belong to a hub (portfolio.json): one plain link back to it."""
+    h, e = SEO.get("hub"), html.escape
+    return '<p>%s is part of <a href="%s">%s</a>: %s</p>\n' % (e(SEO["name"]), e(h[1]), e(h[0]), e(h[2])) if h else ""
 
 
 def _guide_list(o, skip=None):
