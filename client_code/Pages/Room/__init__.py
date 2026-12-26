@@ -130,7 +130,7 @@ class Room(RoomTemplate):
     def _narrator(self, v):
         n = v.get("narr") or {}
         self.narr_box.visible = bool(n.get("text"))
-        self.narr.text = n.get("text") or ""
+        self.narr.text = n.get("say") or n.get("text") or ""   # in the hot seat the question is on the day panel already
         can = bool(mc.E.canSpeak())
         self.voice_btn.visible = can
         on = can and bool(mc.E.voice())

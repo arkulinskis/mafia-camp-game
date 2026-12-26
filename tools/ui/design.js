@@ -11,7 +11,7 @@
    Resolves to {ok, log}. Keep log lines ASCII (the Windows console). */
 (async function () {
   /*CAMP*/
-  const PUBLIC = ['#home', '#QWER'];  // the home page and an invite link; the camp's phases are scanned below
+  const PUBLIC = ['#home', '#QWER', '#practice', '#plan', '#team'];  // the home page and an invite link; the camp's phases are scanned below
   const PHASES = ['night', 'dawn', 'day', 'vote', 'verdict', 'over'];
   const OVERUSED = ['inter', 'roboto', 'plus jakarta sans', 'geist', 'space grotesk', 'fraunces'];
   const phone = window.innerWidth < 600;

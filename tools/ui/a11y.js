@@ -9,7 +9,7 @@
   /*AXE*/
   /*CAMP*/
   const C = window.__camp;
-  const PUBLIC = ['#home', '#QWER'];
+  const PUBLIC = ['#home', '#QWER', '#practice', '#plan', '#team', '#admin'];
   const log = [], bad = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = C.until;
@@ -27,7 +27,7 @@
 
   async function scan(hash, ready) {
     await page(hash, ready);
-    for (const theme of ['light', 'dark']) { window.UI.setTheme(theme); await sleep(1100); await axeRun(hash + ' ' + theme); }
+    for (const theme of ['light', 'dark']) { window.UI.setTheme(theme); document.documentElement.classList.add('mcn-still'); await sleep(1100); await axeRun(hash + ' ' + theme); }
     window.UI.setTheme('auto');
   }
   async function axeRun(where) {
@@ -78,6 +78,7 @@
     ok($$('.p-lobby .switch').every((s) => s.getAttribute('role') === 'switch' && /^(true|false)$/.test(s.getAttribute('aria-checked'))), 'lobby: switches are switches with a state');
     ok($('.dock .mic').getAttribute('aria-pressed') && $('.dock .sound').getAttribute('aria-pressed') && $('.dock .story-btn').getAttribute('aria-expanded'), 'dock: toggles say their state');
     // keyboard: after choosing a chip the focus stays on it while the list redraws
+    $$('.p-lobby details').forEach((d) => { d.open = true; });
     const chip = $$('.p-lobby .anvil-role-chip button').find((b) => b.getAttribute('aria-pressed') === 'false');
     chip.focus(); const key = chip.getAttribute('data-key'); chip.click();
     await until(() => document.activeElement && document.activeElement.getAttribute('data-key') === key && document.activeElement.getAttribute('aria-pressed') === 'true', 'focus kept on the chosen chip', 15000).catch(() => null);

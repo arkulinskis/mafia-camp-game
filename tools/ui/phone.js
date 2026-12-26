@@ -25,6 +25,7 @@
   try {
     await check('#home', () => $('.join-card'));
     await check('#QWER', () => $$('.code-row input').some((i) => i.value === 'QWER'));
+    for (const h of ['#practice', '#plan', '#team', '#admin']) await check(h, () => $('.mcn-page'));
     await check('#home', () => $('.join-card'));
     await C.start('Phone');
     measure('camp: lobby');
