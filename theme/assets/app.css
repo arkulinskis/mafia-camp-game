@@ -636,3 +636,5 @@ button.mcn-row-n, a.mcn-row-n { font: 700 16px var(--font-body); }
 @media (max-width: 599px) { .home-top { flex-wrap: wrap; } .home-top > .link { display: none; } .mcn-nav { margin-left: 0; justify-content: flex-start; flex-basis: 100%; } .inv-code span { width: 40px; height: 50px; font-size: 27px; } .anvil-role-mcn-rows .mcn-row { padding: 9px 0; } }
 html.mcn-still * { transition: none !important; }  /* accessibility scans: colours at rest */
 @media (prefers-reduced-motion: reduce) { .mcn-rec i { animation: none; } }
+/* fields you can only copy from (secret links): Anvil greys them out, unreadable at dusk */
+.anvil-modal-dialog input[readonly], .anvil-modal-dialog input[disabled] { background: var(--panel2) !important; color: var(--text) !important; opacity: 1; cursor: text; }

@@ -107,7 +107,7 @@ class Planner(PlannerTemplate):
         self._text(ok, n, camps, starts, need, price)
 
     def _agenda(self, starts):
-        steps, at = [("Doors open", "People drop in, check the camera, take a seat.", -10), ("Welcome", "The narrator explains the evening in a minute.", 0),
+        steps, at = [("Doors open", "People drop in, check the camera, take a seat.", -30), ("Welcome", "The narrator explains the evening in a minute.", 0),
                      ("Practice vote", "Who brings the best snacks? Everybody learns to tap.", 3)], 5
         for r in range(self._rounds):
             steps.append(("Round %d" % (r + 1), "Secret roles, nights and days, one vote a day.", at))
