@@ -329,10 +329,10 @@
       title: function (t) { band(330, 380); big(w.title, 460, 104); words(d.people.length + ' people, one shared secret', 585, 46, '#ffd29c', '600 '); },
       cast: function (t) { band(110, 120); big('Around the circle', 170, 70); crowd(t, 0.32); },
       moment: function (t) {
-        var m = d.moment, a = d.people.findIndex(function (p) { return p.name === m.by; }), b = d.people.findIndex(function (p) { return p.pid === m.at_pid; });
-        band(110, 120); big('Day ' + m.day, 170, 70); figure(Math.max(0, a), m.by, 310, 520, 1.8, pop(t)); figure(Math.max(0, b), m.at, 770, 520, 1.8, pop(t - 0.3), false, t > 2 && m.role ? m.role.icon : '');
+        var m = d.moment, role = w.roles[m.role], a = d.people.findIndex(function (p) { return p.pid === m.by_pid; }), b = d.people.findIndex(function (p) { return p.pid === m.at_pid; });
+        band(110, 120); big('Day ' + m.day, 170, 70); figure(Math.max(0, a), m.by, 310, 520, 1.8, pop(t)); figure(Math.max(0, b), m.at, 770, 520, 1.8, pop(t - 0.3), false, t > 2 && role ? role.icon : '');
         if (t > 0.7) { g.strokeStyle = '#ffd166'; g.lineWidth = 12; g.lineCap = 'round'; var e = 420 + 220 * Math.min(1, (t - 0.7) * 3); g.beginPath(); g.moveTo(420, 530); g.lineTo(e, 530); g.moveTo(e - 26, 506); g.lineTo(e, 530); g.lineTo(e - 26, 554); g.stroke(); }
-        band(790, 180); words(t < 2 ? m.by + ' pointed at ' + m.at : (m.right ? 'and was right: ' : 'but no: ') + m.at + (m.role ? ' was ' + m.role.icon + ' ' + m.role.name : ''), 880, 50);
+        band(790, 180); words(t < 2 ? m.by + ' pointed at ' + m.at : (m.right ? 'and was right: ' : 'but no: ') + m.at + (role ? ' was ' + role.icon + ' ' + role.name : ''), 880, 50);
       },
       reveal: function (t) { band(110, 120); big('Who was who', 170, 70); crowd(1, 0, function (p, k) { var r = w.roles[p.role]; return r && t > 0.4 + d.people.indexOf(p) * 0.36 ? r.icon : ''; }); band(900, 110); var bad = d.people.filter(function (p) { return p.role === 'mafia'; }); if (t > 0.4 + d.people.length * 0.36) words(w.roles.mafia.icon + ' ' + bad.map(function (p) { return p.name; }).join(' + '), 955, 46, '#ffb3bf'); },
       awards: function (t) { band(110, 120); big('Tonight’s medals', 170, 70); d.awards.forEach(function (a, i) { if (t < i * 0.7) return; var y = 330 + i * 290; band(y, 230); g.font = '110px serif'; g.textAlign = 'center'; g.fillText(a.icon, 150, y + 115); words(a.title + ': ' + a.name, y + 80, 48); words(a.why, y + 160, 36, '#ffd29c', '500 '); }); },

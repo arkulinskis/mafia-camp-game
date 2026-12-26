@@ -95,6 +95,14 @@
         ok(!btn(/Watch and save it/), 'picture story: one yes of five opens nothing');
         for (const b of C.bots) await C.raw('reel_ok', { token: b.token, code: S().code, ok: true });
         await press(/Watch and save it/, '.p-over'); await until(() => $('.mcn-reel-c') && $('.mcn-reel-c').width === 1080, 'the story');
+        const drawn = [], made = [], fill = CanvasRenderingContext2D.prototype.fillText, url = URL.createObjectURL;
+        CanvasRenderingContext2D.prototype.fillText = function (t) { drawn.push(String(t)); return fill.apply(this, arguments); };
+        URL.createObjectURL = function (b) { if (b.type && b.type.indexOf('video') === 0) made.push(b); return url.call(URL, b); };
+        await press(/Save as a film/, '.mcn-dlg'); await until(() => made.length, 'the film', 60000);
+        CanvasRenderingContext2D.prototype.fillText = fill; URL.createObjectURL = url;
+        ok(made[0].size > 50000 && /mp4|webm/.test(made[0].type), 'picture story: saved as a film (' + made[0].type + ', ' + Math.round(made[0].size / 1024) + ' kB)');
+        ok(!drawn.some(t => /undefined|null|NaN|None/.test(t)) && drawn.some(t => /pointed/.test(t)), 'picture story: every line in it is filled in');
+        await until(() => btn(/Save the last picture/, '.mcn-dlg') && !btn(/Save the last picture/, '.mcn-dlg').disabled, 'the buttons back');
         await C.raw('reel_ok', { token: C.bots[0].token, code: S().code, ok: false });
         await press(/Save the last picture/, '.mcn-dlg'); await until(() => !$('.mcn-reel-c'), 'closed after a no');
         ok(true, 'picture story: a no in the last second closes it, nothing saved');

@@ -348,7 +348,7 @@ native_deps:
   head_html: |-
     <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
     <script defer src="_/theme/nd-stage.js?v=e8e42a9000"></script>
-    <script defer src="_/theme/mc-nd.js?v=8cb76533b7"></script>
+    <script defer src="_/theme/mc-nd.js?v=0e25572ea0"></script>
     <!-- Prepsto feedback panel (the only feedback channel): every Submit feedback link (data-prepsto-open) opens it -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="8ta2479" data-button="false" data-label="Submit feedback" async></script>
     <script src="_/theme/legal-kit.js?v=16b42c78e2"></script>

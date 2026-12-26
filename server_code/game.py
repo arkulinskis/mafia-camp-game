@@ -1265,12 +1265,12 @@ def a_reel(p):
   v = _view(room, _me(room, _check_token(p.get("token"))))
   if room["phase"] != "over" or not v["reel"]["ready"]:
     raise ApiError("Not everybody has said yes, so nothing can be saved.", "consent")
-  game, st = room["game"], stories.of(room["settings"])
+  game = room["game"]
   ok = game.get("reel_ok") or {}
   names = {q["pid"]: (q["name"] if ok.get(q["pid"]) or q["bot"] else "Someone") for q in v["players"]}
   m = best_moment(game)
   if m:
-    m = dict(m, by=names.get(m["by"], "Someone"), at=names.get(m["at"], "Someone"), at_pid=m["at"], role=st["roles"].get(game["roles"].get(m["at"]), ""))
+    m = dict(m, by=names.get(m["by"], "Someone"), at=names.get(m["at"], "Someone"), at_pid=m["at"], by_pid=m["by"], role=game["roles"].get(m["at"]))
   return {"variant": v["variant"], "winner": game.get("winner"), "win": game.get("win_text") or "", "moment": m,
           "people": [{"pid": pid, "name": names.get(pid, "Someone"), "role": role, "alive": bool(game["alive"].get(pid))}
                      for pid, role in game["roles"].items()],
