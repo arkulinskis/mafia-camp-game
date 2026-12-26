@@ -1,0 +1,13 @@
+<anvil-form layout="mafia_camp_game.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="mcn-page mcn-narrow" anvil:name="root">
+      <h1 anvil:dom-node="title">Checking your purchase…</h1>
+      <anvil-component type="Label" name="text" prop:role='["lead"]'></anvil-component>
+      <div class="mcn-pair" anvil:name="actions">
+        <anvil-component type="Button" name="next_button" prop:role='["btn", "primary"]'></anvil-component>
+        <anvil-component type="Button" name="copy_button" prop:text="Copy this link" prop:role='["btn"]'></anvil-component>
+      </div>
+      <anvil-component type="Label" name="note" prop:role='["fine"]'></anvil-component>
+    </div>
+  </anvil-block>
+</anvil-form>

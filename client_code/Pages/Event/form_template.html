@@ -1,0 +1,50 @@
+<anvil-form layout="mafia_camp_game.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="mcn-page mcn-event" anvil:name="root">
+      <div class="mcn-ev-head">
+        <h1 anvil:dom-node="title"></h1>
+        <anvil-component type="Label" name="when" prop:role='["lead"]'></anvil-component>
+      </div>
+      <div class="mcn-gap mcn-narrow" anvil:name="found">
+        <div class="mcn-gap" anvil:name="join_box">
+          <h2>Take a seat</h2>
+          <label class="field-wrap"><span class="lbl">Your name</span><anvil-component type="TextBox" name="name_box" prop:placeholder="What people call you" prop:role='["field"]'></anvil-component></label>
+          <details class="mcn-how">
+            <summary>Several of you in one room?</summary>
+            <div class="mcn-choices" role="group" aria-label="How do you take part?">
+              <button type="button" anvil:name="k_call" anvil:on-dom:click="self.k_call_click"><b>With my own camera</b><span>You are on the call like everybody else.</span></button>
+              <button type="button" anvil:name="k_phone" anvil:on-dom:click="self.k_phone_click"><b>With my phone, next to the big screen</b><span>For your secret role and votes. No camera, no sound, so no echo.</span></button>
+              <button type="button" anvil:name="k_screen" anvil:on-dom:click="self.k_screen_click"><b>This is the big screen</b><span>One camera, microphone and speaker for the whole room. It never shows a role.</span></button>
+            </div>
+            </details>
+          <div class="set-row" role="group" aria-label="Which camp?" anvil:name="camp_row"><span class="set-l" aria-hidden="true">Which camp?</span>
+            <anvil-component type="RepeatingPanel" name="camp_chips" prop:item_template="mafia_camp_game.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+          <anvil-component type="Button" name="go_button" prop:role='["btn", "primary", "big"]'></anvil-component>
+          <anvil-component type="Label" name="kind_note" prop:role='["fine"]'></anvil-component>
+          <p class="fine">You may sit out any round without saying why. Nothing is recorded, and nobody's talking time is counted.</p>
+        </div>
+        <div class="mcn-gap mcn-line-top" anvil:name="board_box">
+          <h2>All camps</h2>
+          <anvil-component type="RepeatingPanel" name="board" prop:item_template="mafia_camp_game.Items.CampRow" prop:role='["mcn-rows"]'></anvil-component>
+          <p class="fine">2 points when a camp finds everybody, 1 for each one found.</p>
+        </div>
+        <div class="mcn-pair">
+          <anvil-component type="Button" name="ics_button" prop:text="Add to my calendar" prop:role='["btn"]'></anvil-component>
+          <anvil-component type="Button" name="share_button" prop:text="Copy the invite" prop:role='["btn"]'></anvil-component>
+        </div>
+        <div class="mcn-gap mcn-line-top" anvil:name="owner_box">
+          <h2>Only you see this</h2>
+          <p class="fine">You came with the organiser's link. Until somebody is inside, you can move the start.</p>
+          <div class="mcn-two">
+            <label class="field-wrap"><span class="lbl">New day</span><input type="date" class="mcn-in" anvil:dom-node="day"></label>
+            <label class="field-wrap"><span class="lbl">New time, on your clock</span><input type="time" class="mcn-in" anvil:dom-node="time"></label>
+          </div>
+          <div class="mcn-pair">
+            <anvil-component type="Button" name="move_button" prop:text="Move the start" prop:role='["btn"]'></anvil-component>
+            <anvil-component type="Button" name="delete_button" prop:text="Cancel and delete this evening" prop:role='["btn", "ghost-btn"]'></anvil-component>
+          </div>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

@@ -1,0 +1,8 @@
+<div class="ui mcn-dlg">
+  <p>A page with your nicknames and points, only for people who have the link. It deletes itself on the last day of the season, or earlier if you say so.</p>
+  <label class="field-wrap"><span class="lbl">Name of the group</span>
+    <anvil-component type="TextBox" name="name_box" prop:placeholder="Friday campers" prop:role='["field"]'></anvil-component></label>
+  <div class="set-row" role="group" aria-label="How long is the season?"><span class="set-l" aria-hidden="true">How long is the season?</span>
+    <anvil-component type="RepeatingPanel" name="months" prop:item_template="mafia_camp_game.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+  <anvil-component type="Button" name="make_button" prop:text="Make the score page" prop:role='["btn", "primary"]'></anvil-component>
+</div>

@@ -133,6 +133,13 @@ def api_error():
     return _s.get("error") or (None, "")
 
 
+def shop(fresh=False):
+    """{on, night, event, products}: what is for sale and what this browser's passes open. Everything open on an error."""
+    if fresh or not _s.get("shop"):
+        _s["shop"] = api("shop", quiet=True) or {"on": False, "night": True, "event": True, "products": {}}
+    return _s["shop"]
+
+
 def words(v=None):
     """The words of this camp's kind of night."""
     return STORIES.get((v or _s["view"] or {}).get("variant") or "camp") or STORIES["camp"]

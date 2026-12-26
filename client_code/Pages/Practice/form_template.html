@@ -1,0 +1,15 @@
+<anvil-form layout="mafia_camp_game.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="mcn-page mcn-narrow" anvil:name="root">
+      <h1>Practise with four robots</h1>
+      <p class="lead">About three minutes, real rules, no camera and nobody watching. The robots are programs and always say so. They never appear in a real game.</p>
+      <label class="field-wrap"><span class="lbl">Your name</span><anvil-component type="TextBox" name="name_box" prop:placeholder="Your camp name" prop:role='["field"]'></anvil-component></label>
+      <div class="set-row" role="group" aria-label="Which role would you like to try?"><span class="set-l" aria-hidden="true">Which role would you like to try?</span>
+        <anvil-component type="RepeatingPanel" name="role_chips" prop:item_template="mafia_camp_game.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+      <div class="set-row" role="group" aria-label="Which words?"><span class="set-l" aria-hidden="true">Which words?</span>
+        <anvil-component type="RepeatingPanel" name="word_chips" prop:item_template="mafia_camp_game.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+      <anvil-component type="Button" name="go_button" prop:text="Start practising" prop:role='["btn", "primary", "big"]'></anvil-component>
+      <p class="fine">A tip on every screen tells you what to look for. Leave whenever you like.</p>
+    </div>
+  </anvil-block>
+</anvil-form>

@@ -1,11 +1,12 @@
 <anvil-form layout="mafia_camp_game.Layouts.Shell">
   <anvil-block slot="content">
     <div class="mc-home">
-      <section class="hero">
+      <section class="hero mcn-hero">
         <div class="hero-copy">
           <h1>Someone at camp is <em>not</em> who they seem.</h1>
-          <p class="lead">A video party game for 3 to 10 friends. Everyone gets a secret role. At night the Mafia strike while the camp sleeps. By day you look each other in the eye, argue it out on video, and vote someone onto the bus home.</p>
-
+          <p class="lead">The party game Mafia, in one video call for 3 to 10 people. Secret roles at night, long looks by day. Nothing to install, no accounts.</p>
+        </div>
+        <anvil-component type="mafia_camp_game.Components.CampRound" name="camp_round"></anvil-component>
           <div class="join-card" anvil:name="join_card">
             <div class="tabs ui-seg" role="group" aria-label="Start a camp or join one">
               <button type="button" anvil:name="tab_create" anvil:on-dom:click="self.tab_create_click">Start a camp</button>
@@ -17,51 +18,59 @@
             </label>
             <label class="field-wrap code-row" anvil:name="code_row">
               <span class="lbl">Camp code</span>
-              <anvil-component type="TextBox" name="code_box" prop:placeholder="ABCD" prop:role='["field", "code-field"]'></anvil-component>
+              <anvil-component type="TextBox" name="code_box" prop:placeholder="BCDFGH" prop:role='["field", "code-field"]'></anvil-component>
             </label>
+            <details class="mcn-how">
+              <summary>Several of you in one room?</summary>
+              <div class="mcn-choices" role="group" aria-label="How do you take part?">
+                <button type="button" anvil:name="k_call" anvil:on-dom:click="self.k_call_click"><b>With my own camera</b><span>You are on the call like everybody else.</span></button>
+                <button type="button" anvil:name="k_phone" anvil:on-dom:click="self.k_phone_click"><b>With my phone, next to the big screen</b><span>For your secret role and votes. No camera, no sound, so no echo.</span></button>
+                <button type="button" anvil:name="k_screen" anvil:on-dom:click="self.k_screen_click"><b>This is the big screen</b><span>One camera, microphone and speaker for the whole room. It never shows a role.</span></button>
+              </div>
+            </details>
             <anvil-component type="Button" name="go_button" prop:text="Start a camp" prop:role='["btn", "primary", "big"]'></anvil-component>
             <anvil-component type="Label" name="back_note" prop:text="Back after a reload? Press Join camp: you keep your seat and your role." prop:role='["fine"]' prop:visible="false"></anvil-component>
-            <p class="fine">No account needed. Your browser will ask for your camera and microphone.</p>
+            <anvil-component type="Label" name="kind_note" prop:role='["fine"]'></anvil-component>
+            <p class="fine">First time? <a class="link" href="#practice">Practise three minutes with robots</a>, no camera needed.</p>
           </div>
-        </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="scene">
-            <div class="moon"></div><div class="stars"></div>
-            <div class="tiles-demo">
-              <span style="--c:#ff8a3d;--d:0s"><i></i></span><span style="--c:#4fd1a1;--d:.37s"><i></i></span><span style="--c:#8fb3ff;--d:.74s"><i></i></span>
-              <span style="--c:#ff6fae;--d:1.11s"><i></i></span><span style="--c:#ffd166;--d:1.48s"><i></i></span><span style="--c:#b58cff;--d:1.85s"><i></i></span>
-              <span style="--c:#5ad1e6;--d:2.22s"><i></i></span><span style="--c:#ff7a6b;--d:2.59s"><i></i></span><span style="--c:#a3e36b;--d:2.96s"><i></i></span>
-            </div>
-            <div class="fire"><span></span><span></span><span></span></div><div class="pines"></div>
-          </div>
-        </div>
       </section>
 
       <section class="how">
         <h2>How a game goes</h2>
-        <ol class="steps">
-          <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
-          <li class="step"><div class="step-ic" aria-hidden="true">🔥</div><h3>Gather</h3><p>Start a camp and share its 4-letter code. Up to 10 people join a tiny-tile video call, straight from browser to browser.</p></li>
-          <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
-          <li class="step"><div class="step-ic" aria-hidden="true">🌙</div><h3>Night</h3><p>Cameras and mics go dark. Only the Mafia see and hear each other while they pick a victim. The Nurse and the Ranger work in secret.</p></li>
-          <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
-          <li class="step"><div class="step-ic" aria-hidden="true">☀️</div><h3>Day</h3><p>Wake up to the news. Talk, accuse, defend. Then everyone taps a tile to vote. Most votes is sent home.</p></li>
+        <ol class="mcn-steps">
+      <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
+          <li><span class="mcn-ic" aria-hidden="true">🔥</span><h3>Gather</h3><p>Start a camp and share its code. Up to 10 people meet in one video call, straight from browser to browser.</p></li>
+      <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
+          <li><span class="mcn-ic" aria-hidden="true">🌙</span><h3>Night</h3><p>Cameras and mics go dark. Only the Mafia see and hear each other while they pick a victim. The Nurse and the Ranger work in secret.</p></li>
+      <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
+          <li><span class="mcn-ic" aria-hidden="true">☀️</span><h3>Day</h3><p>Wake up to the news. Everyone gets a short turn, may pass, and may raise a hand. Then you vote. Most votes is sent home.</p></li>
+      <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
+          <li><span class="mcn-ic" aria-hidden="true">👻</span><h3>Out? Still in</h3><p>Ghosts see every role, bet on the next vote and choose a small twist for tomorrow: a secret vote, a longer day, kind words first.</p></li>
         </ol>
       </section>
 
-      <section class="roles-intro">
-        <h2>Who's at camp</h2>
-        <div class="role-grid">
-          <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
-          <div class="role-mini mafia"><div class="role-ic" aria-hidden="true">🔪</div><h3>The Mafia</h3><p>Pick a victim each night. Act innocent by day.</p></div>
-          <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
-          <div class="role-mini town"><div class="role-ic" aria-hidden="true">🩹</div><h3>Camp Nurse</h3><p>Protect one camper each night.</p></div>
-          <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
-          <div class="role-mini town"><div class="role-ic" aria-hidden="true">🔦</div><h3>The Ranger</h3><p>Investigate one camper each night.</p></div>
-          <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
-          <div class="role-mini town"><div class="role-ic" aria-hidden="true">🏕️</div><h3>Camper</h3><p>Find the Mafia and vote them out.</p></div>
-          <!-- design-ok: emoji-icon (the camp's emoji are the game's picture language, as in the original) -->
-          <div class="role-mini alone"><div class="role-ic" aria-hidden="true">🤡</div><h3>The Prankster</h3><p>Get yourself voted out by day.</p></div>
+      <section class="mcn-nights">
+        <h2>Four kinds of night, the same rules</h2>
+        <div class="mcn-pics" anvil:dom-node="pics">
+          <figure data-theme-pic="camp"><div class="mcn-pic"></div><figcaption><b>Summer camp</b> The classic: a lake, a campfire and the Mafia. Or switch on the work-safe words, and somebody only takes the snacks.</figcaption></figure>
+          <figure data-theme-pic="office"><div class="mcn-pic"></div><figcaption><b>Late at the office</b> Somebody works for the competition and books people into endless meetings.</figcaption></figure>
+          <figure data-theme-pic="cabin"><div class="mcn-pic"></div><figcaption><b>Winter cabin</b> Snow to the windows, one fire, and fox tracks at the door.</figcaption></figure>
+          <figure data-theme-pic="train"><div class="mcn-pic"></div><figcaption><b>Haunted train</b> The midnight train has more passengers than tickets.</figcaption></figure>
+        </div>
+      </section>
+
+      <section class="mcn-team-sec">
+        <h2>For a team evening, nobody has to be the host</h2>
+        <p class="lead">Pick a time that works in every time zone and send one link. The evening then runs by itself: welcome, practice vote, rounds, awards, goodbye. Up to 50 people play in up to five camps side by side, with one scoreboard.</p>
+        <p><a class="mcn-cta" href="#plan">Plan a team evening</a> <a class="link" href="#team">Keep a season score for your group</a></p>
+      </section>
+
+      <section class="mcn-price-sec" anvil:name="price_box">
+        <h2>Playing with friends is free</h2>
+        <p class="lead">Every camp for up to 10 people, the office night, work-safe words, practice, the season score and an automatic evening of one round. Two things cost money, once:</p>
+        <div class="mcn-rows">
+          <div class="mcn-row"><b class="mcn-row-t" anvil:dom-node="p_night_t"></b><span class="fine" anvil:dom-node="p_night"></span><button type="button" class="link mcn-row-n" anvil:name="buy_night" anvil:on-dom:click="self.buy_night_click"></button></div>
+          <div class="mcn-row"><b class="mcn-row-t" anvil:dom-node="p_event_t"></b><span class="fine" anvil:dom-node="p_event"></span><a class="link mcn-row-n" href="#plan" anvil:dom-node="p_event_a"></a></div>
         </div>
       </section>
 
@@ -71,7 +80,7 @@
           <li><b>Headphones</b> stop echo when ten people talk at once.</li>
           <li><b>6 to 10 players</b> is the sweet spot. 3 works for a quick try.</li>
           <li><b>Laptop or phone.</b> Each person sends a small video to everyone, about 1.5 Mbps up for a full camp.</li>
-          <li><b>Ghosts</b> (players who are out) keep watching, and can whisper with other ghosts.</li>
+          <li><b>Camps are private.</b> There is no public list and nobody gets matched with strangers. A camp is deleted after 24 hours.</li>
         </ul>
       </section>
 

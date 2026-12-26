@@ -807,6 +807,9 @@
   MC.leave = leave;
   MC.enterWith = function (action, name, code, status, optsJson) { return enter(action, name, code, status, JSON.parse(optsJson || '{}')); };
   MC.api = function (action, payloadJson) { return api(action, JSON.parse(payloadJson || '{}')).then(function (d) { return JSON.stringify({ ok: true, data: d }); }, function (e) { return JSON.stringify({ ok: false, error: e.message, code: e.code }); }); };
+  MC.leaveQuiet = function (next) {  // the practice round: nobody is left behind, so nothing to confirm
+    return api('leave').catch(function () { /* leaving anyway */ }).then(function () { leaveLocal(); if (next) location.hash = next; });
+  };
   MC.voice = voiceOn;
   MC.canSpeak = function () { return !!window.speechSynthesis && !S.silent; };
   MC.toggleVoice = function () {

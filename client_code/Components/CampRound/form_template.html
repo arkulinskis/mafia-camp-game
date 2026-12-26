@@ -1,0 +1,28 @@
+---
+custom_component: true
+help_text: The one-minute round on the home page. Five campers round a fire, one excuse does not match what you see. Tap, read, accuse.
+toolbox_item:
+  group: Mafia Camp
+  title: Camp round
+---
+<div class="mcn-round">
+  <p class="mcn-q" anvil:dom-node="question"></p>
+  <div class="mcn-stage" anvil:dom-node="stage">
+    <div class="nd-still scene" aria-hidden="true"><div class="moon"></div><div class="stars"></div><div class="fire"><span></span><span></span><span></span></div><div class="pines"></div></div>
+  </div>
+  <div class="mcn-names" role="group" aria-label="Ask a camper">
+    <button type="button" anvil:name="n0" anvil:on-dom:click="self.n0_click"><i style="background:#ff8a3d"></i>Ana</button>
+    <button type="button" anvil:name="n1" anvil:on-dom:click="self.n1_click"><i style="background:#4fd1a1"></i>Bo</button>
+    <button type="button" anvil:name="n2" anvil:on-dom:click="self.n2_click"><i style="background:#8fb3ff"></i>Cleo</button>
+    <button type="button" anvil:name="n3" anvil:on-dom:click="self.n3_click"><i style="background:#ff6fae"></i>Dev</button>
+    <button type="button" anvil:name="n4" anvil:on-dom:click="self.n4_click"><i style="background:#ffd166"></i>Esme</button>
+  </div>
+  <div class="mcn-say" aria-live="polite">
+    <p class="mcn-line" anvil:dom-node="line"></p>
+    <p class="fine" anvil:dom-node="sees"></p>
+  </div>
+  <div class="mcn-pair">
+    <anvil-component type="Button" name="accuse_button" prop:role='["btn", "primary"]'></anvil-component>
+    <anvil-component type="Button" name="again_button" prop:text="Another round" prop:role='["btn"]'></anvil-component>
+  </div>
+</div>

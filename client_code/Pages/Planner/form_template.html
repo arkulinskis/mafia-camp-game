@@ -1,0 +1,77 @@
+<anvil-form layout="mafia_camp_game.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="mcn-page mcn-plan" anvil:name="root">
+      <div class="mcn-plan-head">
+        <h1>A team evening that runs by itself</h1>
+        <p class="lead">Nobody has to host, explain or keep time. You choose a moment that suits every time zone, send one link, and play along with everybody else.</p>
+      </div>
+      <div class="mcn-plan-grid">
+        <div class="mcn-gap">
+          <h2>What are you planning?</h2>
+          <label class="field-wrap"><span class="lbl">Name of the evening</span><anvil-component type="TextBox" name="name_box" prop:placeholder="Team game evening" prop:role='["field"]'></anvil-component></label>
+          <label class="field-wrap"><span class="lbl">How many people? (3 to 50)</span><input type="number" min="3" max="50" inputmode="numeric" class="mcn-in" anvil:dom-node="size" anvil:on-dom:input="self.changed"></label>
+          <div class="mcn-two">
+            <label class="field-wrap"><span class="lbl">Day</span><input type="date" class="mcn-in" anvil:dom-node="day" anvil:on-dom:change="self.changed"></label>
+            <label class="field-wrap"><span class="lbl">Start, on your clock</span><input type="time" class="mcn-in" anvil:dom-node="time" anvil:on-dom:change="self.changed"></label>
+          </div>
+          <div class="set-row" role="group" aria-label="How long?"><span class="set-l" aria-hidden="true">How long?</span>
+            <anvil-component type="RepeatingPanel" name="round_chips" prop:item_template="mafia_camp_game.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+          <div class="set-row" role="group" aria-label="What kind of night?"><span class="set-l" aria-hidden="true">What kind of night?</span>
+            <anvil-component type="RepeatingPanel" name="theme_chips" prop:item_template="mafia_camp_game.Items.Chip" prop:role='["chips"]'></anvil-component></div>
+          <p class="fine" anvil:dom-node="blurb"></p>
+        </div>
+        <div class="mcn-gap">
+          <h2>When is that for everybody?</h2>
+          <label class="field-wrap"><span class="lbl">Add a colleague's time zone</span><select class="mcn-in" anvil:dom-node="zone" anvil:on-dom:change="self.zone_change"></select></label>
+          <anvil-component type="RepeatingPanel" name="zones" prop:item_template="mafia_camp_game.Items.TextRow" prop:role='["mcn-rows"]'></anvil-component>
+          <button type="button" class="link" anvil:name="zone_clear" anvil:on-dom:click="self.zone_clear_click">Start the list again</button>
+          <h2>What happens</h2>
+          <anvil-component type="RepeatingPanel" name="agenda" prop:item_template="mafia_camp_game.Items.TextRow" prop:role='["mcn-rows"]'></anvil-component>
+          <p class="fine">Times are estimates: a round ends when somebody has won.</p>
+        </div>
+      </div>
+      <div class="mcn-make">
+        <div>
+          <h2 anvil:dom-node="sum_h"></h2>
+          <p class="fine" anvil:dom-node="sum_t"></p>
+        </div>
+        <div class="mcn-pair">
+          <anvil-component type="Button" name="make_button" prop:text="Create the evening" prop:role='["btn", "primary", "big"]'></anvil-component>
+        </div>
+      </div>
+      <div class="mcn-plan-grid">
+        <div class="mcn-gap">
+          <h2>What to tell people beforehand</h2>
+          <ul class="mcn-list">
+            <li>Secret roles, short turns, one vote a day. No quiz, no singing, nothing personal.</li>
+            <li>You may pass your turn and sit out a round, without a reason.</li>
+            <li>Nothing is recorded. No accounts. A camp is deleted after 24 hours, the evening with its scoreboard 14 days after the start.</li>
+            <li>A camera is nice, not required. A group in a meeting room uses one laptop plus phones.</li>
+            <li>A call holds 10 people, so bigger groups sit in several camps with one scoreboard.</li>
+          </ul>
+          <a class="link" href="#practice">Try it alone first, with robots</a>
+        </div>
+        <div class="mcn-gap">
+          <h2>Getting a yes</h2>
+          <label class="field-wrap"><span class="lbl">A message for whoever approves it (change it as you like)</span><textarea class="mcn-in mcn-area" rows="9" anvil:dom-node="boss"></textarea></label>
+          <div class="mcn-pair">
+            <anvil-component type="Button" name="boss_button" prop:text="Copy the message" prop:role='["btn"]'></anvil-component>
+            <anvil-component type="Button" name="ics_button" prop:text="Calendar file, to hold the time" prop:role='["btn"]'></anvil-component>
+          </div>
+        </div>
+      </div>
+      <details class="mcn-how mcn-request" anvil:name="request_box">
+        <summary>Purchase request for your finance team</summary>
+        <p class="fine">Print it or save it as a PDF. What you type here stays in this browser and is never sent to us. On the payment page you can add your company, tax number and purchase order number, and Stripe makes the invoice.</p>
+        <div class="mcn-two">
+          <label class="field-wrap"><span class="lbl">Company</span><input class="mcn-in" autocomplete="organization" anvil:dom-node="po_company"></label>
+          <label class="field-wrap"><span class="lbl">Purchase order or cost centre</span><input class="mcn-in" anvil:dom-node="po_number"></label>
+          <label class="field-wrap"><span class="lbl">Billing address</span><input class="mcn-in" autocomplete="street-address" anvil:dom-node="po_address"></label>
+          <label class="field-wrap"><span class="lbl">Requested by</span><input class="mcn-in" autocomplete="name" anvil:dom-node="po_by"></label>
+        </div>
+        <anvil-component type="Button" name="print_button" prop:text="Print the request" prop:role='["btn"]'></anvil-component>
+      </details>
+      <div class="mcn-sheet" anvil:dom-node="sheet" aria-hidden="true"></div>
+    </div>
+  </anvil-block>
+</anvil-form>

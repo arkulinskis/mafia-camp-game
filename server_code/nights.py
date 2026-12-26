@@ -58,7 +58,7 @@ def _often(name, limit):
       n, since = 0, now
     if n >= limit:
       raise G.ApiError("That's a lot for one hour. Please try again later.", "slow")
-    anvil.server.session[name] = [n + 1, since]
+    anvil.server.session[name] = [n + 1, since]  # type: ignore
   except AttributeError:
     return
 
@@ -155,7 +155,7 @@ def a_evening(p, room, me):
     raise G.ApiError("One, two or three rounds.")
   if rounds > 1 and not pro(room, p):
     raise G.ApiError("Evenings of two or three rounds are part of the Night pack. One round is free.", "locked")
-  s = dict(room["settings"] or G.DEFAULT_SETTINGS, **EVENING_TIMES)
+  s: dict = dict(room["settings"] or G.DEFAULT_SETTINGS, **EVENING_TIMES)
   s["_x"] = dict(G.extras(room), evening=_evening(rounds))
   room["settings"] = s
   G._set_phase(room, "lobby", G.WELCOME_S)

@@ -101,7 +101,7 @@ class Over(OverTemplate):
             window.navigator.clipboard.writeText(self._story)
             state.toast("Camp story copied. Paste it in your group chat!")
         except Exception:
-            alert(TextArea(text=self._story, height=260), title="The camp story", large=False, buttons=[("Done", True)],
+            alert(TextArea(text=self._story, height="260px"), title="The camp story", large=False, buttons=[("Done", True)],
                   role="app-dialog")
 
     @handle("again_button", "click")
@@ -164,8 +164,8 @@ class Over(OverTemplate):
 
     @handle("practice_again", "click")
     def practice_again_click(self, **event_args):
-        mc.E.leaveQuiet("practice")
+        mc.E.leaveQuiet("#practice")
 
     @handle("practice_real", "click")
     def practice_real_click(self, **event_args):
-        mc.E.leaveQuiet("")
+        mc.E.leaveQuiet("#home")

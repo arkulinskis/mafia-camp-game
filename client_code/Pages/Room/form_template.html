@@ -3,8 +3,8 @@
     <div class="mc-room" anvil:name="room">
       <header class="bar">
         <h1 class="ui-sr" anvil:dom-node="title"></h1>
-        <div class="brand small"><img class="logo" src="_/theme/favicon.svg" alt="" width="30" height="30"><span class="hide-sm">Mafia Camp</span></div>
-        <button type="button" class="camp-code" title="Copy the invite link" anvil:on-dom:click="self.code_click"><span class="cc-l">Camp</span><b class="cc-code" anvil:dom-node="cc_code"></b><span class="cc-copy" aria-hidden="true">🔗</span><span class="ui-sr">: copy the invite link</span></button>
+        <div class="brand small"><img class="logo" src="_/theme/favicon.svg" alt="" width="30" height="30"><span class="hide-sm" anvil:dom-node="brand"></span></div>
+        <button type="button" class="camp-code" anvil:name="code_btn" title="Copy the invite link" anvil:on-dom:click="self.code_click"><span class="cc-l">Camp</span><b class="cc-code" anvil:dom-node="cc_code"></b><span class="cc-copy" aria-hidden="true">🔗</span><span class="ui-sr">: copy the invite link</span></button>
         <div class="phase-chip"><span class="ph-ic" aria-hidden="true" anvil:dom-node="ph_ic"></span><span class="ph-label" aria-live="polite" anvil:dom-node="ph_label"></span><span class="ph-timer" anvil:dom-node="ph_timer"></span></div>
       </header>
 
@@ -15,6 +15,15 @@
         <aside class="side">
           <div class="panel">
             <button type="button" class="role-pill" title="Hold to see your role" anvil:name="role_pill"><span class="rp-l">Your role</span><span class="rp-v" anvil:dom-node="rp_value"></span></button>
+            <div class="mcn-narr" anvil:name="narr_box">
+              <anvil-component type="Label" name="narr" prop:role='["mcn-narr-t"]'></anvil-component>
+              <button type="button" class="mcn-voice" anvil:name="voice_btn" anvil:on-dom:click="self.voice_click"><span aria-hidden="true" anvil:dom-node="voice_ic"></span></button>
+            </div>
+            <div class="mcn-coach" anvil:name="coach_box">
+              <p><b>Practice with robots.</b> Nobody else is here, and no camera is on.</p>
+              <anvil-component type="Label" name="coach" prop:role='["fine"]'></anvil-component>
+              <anvil-component type="RepeatingPanel" name="chat" prop:item_template="mafia_camp_game.Items.TextRow" prop:role='["mcn-rows"]'></anvil-component>
+            </div>
             <div class="timebar" anvil:name="timebar" aria-hidden="true"><i anvil:dom-node="bar"></i></div>
             <anvil-component type="LinearPanel" name="phase_slot" prop:role='["phase-slot"]'></anvil-component>
             <anvil-component type="Label" name="ghost_note" prop:role='["note", "ghost"]' prop:visible="false"></anvil-component>

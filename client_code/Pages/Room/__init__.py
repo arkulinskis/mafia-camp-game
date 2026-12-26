@@ -1,14 +1,21 @@
+import json
+
 from anvil import *
 import anvil.js
+from anvil.js import window
 
 from ._anvil_designer import RoomTemplate
 from ... import mc, state
 
+SKIES = {"night": "night", "dawn": "dawn", "day": "day", "vote": "day", "verdict": "day"}
 GAME_PHASES = ("roles", "night", "dawn", "day", "vote", "verdict")
 
 
 def _panel_form(phase):
     """The side panel's Form for a phase (one instance per phase change, so its entrance animations play once)."""
+    if phase == "warmup":
+        from ...Panels.Warmup import Warmup
+        return Warmup()
     if phase == "roles":
         from ...Panels.Roles import Roles
         return Roles()
@@ -44,7 +51,7 @@ class Room(RoomTemplate):
         self._story_key = (-1, "")
         self.story_open = False
         self.dom_nodes["cc_code"].textContent = mc.media().get("code") or ""
-        self.dom_nodes["title"].textContent = "Mafia Camp: camp " + (mc.media().get("code") or "")
+        self._chat_key = None
 
     @handle("", "show")
     def form_show(self, **event_args):
@@ -66,17 +73,25 @@ class Room(RoomTemplate):
         is_host = v.get("host") == v.get("me")
         state.set_attr(self.room, "data-phase", phase)
         self.room.classes["ghost-me"] = bool(my.get("ghost"))
+        w = mc.words(v)
         icon, label = mc.PHASES.get(phase, mc.PHASES["lobby"])
+        label = w["phases"].get(phase, label)
+        self.dom_nodes["brand"].textContent = w["brand"]
+        self.dom_nodes["title"].textContent = "%s: %s" % (w["brand"], "practice" if v.get("practice") else "camp " + (v.get("code") or ""))
+        self.code_btn.visible = not v.get("practice")
+        self._scene(v, phase)
+        self._narrator(v)
+        self._practice(v)
         self.dom_nodes["ph_ic"].textContent = icon
         self.dom_nodes["ph_label"].textContent = label + (" %d" % v.get("day", 0) if phase in ("night", "day", "vote") else "")
 
-        role = mc.ROLES.get(my.get("role") or "")
+        role = w["roles"].get(my.get("role") or "")
         self.role_pill.visible = bool(role) and phase != "roles"
         if role:
             self.dom_nodes["rp_value"].textContent = role["icon"] + " " + role["name"]
             for side in ("mafia", "town", "alone"):
                 self.role_pill.classes[side] = role["side"] == side
-        self.timebar.visible = phase not in ("lobby", "over") and v.get("remaining") is not None
+        self.timebar.visible = v.get("remaining") is not None
 
         key = phase + "|" + str(v.get("day", 0))
         if key != self._panel_key:
@@ -91,13 +106,51 @@ class Room(RoomTemplate):
         ghost = bool(my.get("ghost")) and phase != "over"
         self.ghost_note.visible = ghost
         if ghost:
-            self.ghost_note.text = ("👻 The game had already started, so you are watching this round as a ghost. You can see "
-                                    "everyone's role and talk with other ghosts. The living can't hear you. You will play "
-                                    "the next round." if my.get("spectator") else
-                                    "👻 You are out, so you are a ghost now. You see every role, watch the Mafia at night and "
-                                    "can talk with other ghosts. The living can't hear you.")
-        self.host_row.visible = is_host and phase in GAME_PHASES
+            only = "" if my.get("kind") == "phone" or v.get("practice") else " and can talk with the other %s. The players can't hear you" % w["ghosts"]
+            self.ghost_note.text = ("%s This round started without you, so you watch it as a %s. You see everyone's role%s. You can play the next one."
+                                    % (w["gi"], w["ghost"], only) if my.get("spectator") else
+                                    "%s You are out, so you are a %s now. You see every role%s." % (w["gi"], w["ghost"], only))
+        self.host_row.visible = is_host and phase in GAME_PHASES + ("warmup",)
+        self.skip_button.text = "⏭ Skip ahead" if v.get("practice") else "⏭ Skip ahead (host)"
         self._story(v.get("events") or [])
+
+    def _scene(self, v, phase):
+        """The clearing behind the camp: one still picture per phase, drawn once (never a running 3D loop in a call)."""
+        kit = getattr(window, "MCN", None)
+        if kit is None:
+            return
+        theme = (v.get("settings") or {}).get("theme") or "camp"
+        people = len([p for p in mc.players(v) if p.get("kind") != "screen"]) if phase in ("lobby", "warmup", "over") else 0
+        state_key = {"theme": theme, "sky": SKIES.get(phase, "dusk"), "people": people}
+        kit.backdrop(anvil.js.get_dom_node(self.room), json.dumps(state_key))
+
+    def _narrator(self, v):
+        n = v.get("narr") or {}
+        self.narr_box.visible = bool(n.get("text"))
+        self.narr.text = n.get("text") or ""
+        can = bool(mc.E.canSpeak())
+        self.voice_btn.visible = can
+        on = can and bool(mc.E.voice())
+        self.dom_nodes["voice_ic"].textContent = "🔊" if on else "🔈"
+        state.set_attr(self.voice_btn, "aria-pressed", "true" if on else "false")
+        state.set_attr(self.voice_btn, "aria-label", "Read this aloud on my device")
+        state.set_attr(self.voice_btn, "title", "Reading aloud is on" if on else "Read aloud on my device")
+
+    def _practice(self, v):
+        self.coach_box.visible = bool(v.get("practice"))
+        if not v.get("practice"):
+            return
+        self.coach.text = v.get("coach") or ""
+        chat = [{"title": mc.name_of(v, c["pid"]).replace(" (robot)", ""), "text": c["text"], "end": ""}
+                for c in (v.get("chat") or []) if c.get("day") == v.get("day")][-5:]
+        if chat != self._chat_key:
+            self._chat_key = chat
+            self.chat.items = chat
+        self.chat.visible = bool(chat) and v.get("phase") in ("day", "vote")
+
+    def voice_click(self, event):
+        mc.E.toggleVoice()
+        self._narrator(mc.view() or {})
 
     def _story(self, events):
         last = events[-1].get("text") if events else ""
@@ -110,6 +163,9 @@ class Room(RoomTemplate):
 
     def update_dock(self):
         m = mc.media()
+        on_air = not (mc.view() or {}).get("practice") and ((mc.view() or {}).get("my") or {}).get("kind") != "phone"
+        self.mic_btn.visible = self.cam_btn.visible = on_air   # a phone in the room and the practice round send nothing
+        self.sound_btn.visible = ((mc.view() or {}).get("my") or {}).get("kind") != "phone"
         self.mic_btn.classes["off"] = not m["mic"]
         self.dom_nodes["mic_ic"].textContent = "🎙️" if m["mic"] else "🔇"
         self.dom_nodes["mic_l"].textContent = "Mic on" if m["mic"] else "Muted"
@@ -144,9 +200,12 @@ class Room(RoomTemplate):
         self.update_dock()
 
     def leave_click(self, event):
-        mc.E.leave()
+        if (mc.view() or {}).get("practice"):
+            mc.E.leaveQuiet("#home")
+        else:
+            mc.E.leave()
 
     @handle("skip_button", "click")
     def skip_button_click(self, **event_args):
-        if confirm("Skip to the next phase now?", buttons=[("Cancel", False), ("Skip ahead", True)]):
+        if (mc.view() or {}).get("practice") or confirm("Skip to the next phase now?", buttons=[("Cancel", False), ("Skip ahead", True)]):
             mc.act("skip")

@@ -15,7 +15,7 @@ from . import stories
 
 NAMES = ("Pip", "Juno", "Moss", "Tilda")
 TIMES = {"day_seconds": 50, "night_seconds": 20, "vote_seconds": 25}
-LINES = {
+LINES: dict = {
   "idle": ["I slept like a log. A log with excellent hearing, mind you.", "I have nothing to hide. Except my snacks.",
            "I'm just here for the marshmallows.", "Honestly? I have no idea yet. Who does?"],
   "accuse": ["%s has been very calm about all this. Too calm.", "I keep looking at %s. Something is off.",

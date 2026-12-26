@@ -1,0 +1,10 @@
+<div class="ui mcn-dlg">
+  <anvil-component type="Label" name="what"></anvil-component>
+  <anvil-component type="Label" name="price" prop:role='["mcn-price"]'></anvil-component>
+  <p class="fine">Paid once, no subscription and no account. Stripe takes the payment. Afterwards you get your own link: keep it, it opens what you bought on any device.</p>
+  <div class="mcn-pair">
+    <anvil-component type="Button" name="go_button" prop:text="Go to the payment page" prop:role='["btn", "primary"]'></anvil-component>
+    <anvil-component type="Button" name="close_button" prop:text="Not now" prop:role='["btn"]'></anvil-component>
+  </div>
+  <a class="mcn-pay" target="_blank" rel="noopener" anvil:name="pay_link">Open the payment page in a new tab</a>
+</div>

@@ -106,7 +106,7 @@ def missed(check=False):
       if m[0] >= MISSES:
         raise ApiError("That's a lot of wrong codes. Please wait ten minutes and ask your host for the link.", "slow")
       return
-    anvil.server.session["mc_miss"] = [m[0] + 1, m[1]]
+    anvil.server.session["mc_miss"] = [m[0] + 1, m[1]]  # type: ignore
   except AttributeError:   # no session (a script outside a browser)
     return
 
@@ -279,7 +279,7 @@ def hot_seat(order, day, day_seconds, elapsed, cuts=None, more=None, ring=None):
   return {"open": True}
 
 
-def superlatives(game, st=stories.CAMP):
+def superlatives(game, st: dict = stories.CAMP):
   """Up to 4 end-of-game awards, only from what happened: [{"icon", "title", "pid", "why"}]."""
   roles = game.get("roles") or {}
   alive = game.get("alive") or {}
@@ -1182,7 +1182,7 @@ def a_turn(p, room, me):
   if not hot or hot.get("pid") != me["pid"]:
     raise ApiError("It's somebody else's turn now.")
   game = room["game"]
-  seat = dict(game.get("hot") or {"ring": None})
+  seat: dict = dict(game.get("hot") or {"ring": None})
   if p.get("do") == "more":
     if not hot["more"]:
       raise ApiError("You already took a little more time.")

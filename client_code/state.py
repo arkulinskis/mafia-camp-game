@@ -33,6 +33,19 @@ def is_admin():
     return bool(m and m.get("is_admin"))
 
 
+def sky():
+    """dusk, night, dawn or day: what the page shows now."""
+    el = window.document.documentElement
+    return (el.getAttribute("data-sky") if el else None) or "dusk"
+
+
+def on_first(root, selector, method, *args):
+    """root.querySelector(selector).method(*args), if there is such an element."""
+    el = root.querySelector(selector)
+    if el is not None:
+        getattr(el, method)(*args)
+
+
 def toast(message, kind=None):
     timeout = 6.5 if kind == "error" else 3.2
     try:

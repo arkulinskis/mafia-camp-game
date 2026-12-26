@@ -1,0 +1,24 @@
+<anvil-form layout="mafia_camp_game.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="mcn-page mcn-narrow" anvil:name="root">
+      <h1 anvil:dom-node="title"></h1>
+      <anvil-component type="Label" name="about" prop:role='["lead"]'></anvil-component>
+      <anvil-component type="Button" name="new_button" prop:text="Start a season score" prop:role='["btn", "primary", "big"]'></anvil-component>
+      <div class="mcn-gap" anvil:name="found">
+        <anvil-component type="RepeatingPanel" name="scores" prop:item_template="mafia_camp_game.Items.ScoreRow" prop:role='["mcn-rows"]'></anvil-component>
+        <p class="fine">A game gives 1 point for playing, 3 for being on the winning side, 1 for staying in until the end and 1 for every right bet while you are out.</p>
+        <div class="mcn-gap">
+          <h2>Play the next game for this group</h2>
+          <label class="field-wrap"><span class="lbl">Your name (use the same one every time)</span><anvil-component type="TextBox" name="name_box" prop:role='["field"]'></anvil-component></label>
+          <div class="mcn-pair">
+            <anvil-component type="Button" name="play_button" prop:text="Start a camp for this group" prop:role='["btn", "primary"]'></anvil-component>
+            <anvil-component type="Button" name="share_button" prop:text="Copy the link for everybody" prop:role='["btn"]'></anvil-component>
+          </div>
+        </div>
+        <div class="mcn-pair" anvil:name="owner_box">
+          <anvil-component type="Button" name="delete_button" prop:text="Delete this season for good" prop:role='["btn", "ghost-btn"]'></anvil-component>
+        </div>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>

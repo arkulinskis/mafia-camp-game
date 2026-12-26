@@ -348,6 +348,7 @@ native_deps:
   head_html: |-
     <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
     <script defer src="_/theme/nd-stage.js?v=e8e42a9000"></script>
+    <script defer src="_/theme/mc-nd.js?v=7603a455e2"></script>
     <!-- Prepsto feedback panel (the only feedback channel): every Submit feedback link (data-prepsto-open) opens it -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="8ta2479" data-button="false" data-label="Submit feedback" async></script>
     <script src="_/theme/legal-kit.js?v=16b42c78e2"></script>
@@ -392,10 +393,10 @@ native_deps:
     <link rel="apple-touch-icon" href="_/theme/apple-touch-icon.png?v=371ffeeaaf">
     <script src="_/theme/app-kit.js?v=a1d0d2a93f"></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=b2b72d8220">
+    <link rel="stylesheet" href="_/theme/app.css?v=21befb67a7">
     <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
-    <script src="_/theme/mc-stories.js?v=0"></script>
-    <script src="_/theme/mc-engine.js?v=1a49da3a9f"></script>
+    <script src="_/theme/mc-stories.js?v=bac5858276"></script>
+    <script src="_/theme/mc-engine.js?v=00cead5a87"></script>
     <script>
     /* Keep our tab icon: Anvil adds its own <link rel="icon">, so drop any other icon link. */
     (function () {

@@ -1,8 +1,8 @@
 // The real call test: N headless Chrome tabs (fake camera + mic) in the local Anvil App Server, each its own player
-// (?mcp=<i> gives each tab its own player key), join one camp through the real PeerJS cloud and play a game with the
+// (?mcp=<i> gives each tab its own player key), join one camp through the app's own handshake (the signals table) and play a game with the
 // host skipping ahead. Checks who SENDS video to whom in every phase (the night privacy rule) and saves screenshots.
 //   node tools/ui/mesh.mjs <app url> <outdir>      env N=3 (players, 3-10)      (ui_test.py --mesh runs it)
-// Needs the internet (PeerJS signalling + STUN). Prints MESH PASSED or MESH FAILED.
+// Needs the internet (STUN). CPU=1 also measures how busy the browser is in the lobby and by day. Prints MESH PASSED or MESH FAILED.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +64,21 @@ class Page {
   }
 }
 
+// How busy all these tabs together keep the computer: seconds of processor time per second (1.0 = one core), and the
+// share of time one tab's main thread works.
+async function busy(pages, label) {
+  if (!process.env.CPU) return;
+  const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  const b = new Page('browser', new WebSocket(v.webSocketDebuggerUrl));
+  await new Promise((r) => b.ws.addEventListener('open', r));
+  b.ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); const q = b.pending.get(m.id); if (q) { b.pending.delete(m.id); q.res(m.result); } });
+  const read = async () => ({ t: Date.now(), cpu: (await b.send('SystemInfo.getProcessInfo')).processInfo.reduce((s, p) => s + p.cpuTime, 0),
+    task: await Promise.all(pages.map(async (p) => { await p.send('Performance.enable'); return (await p.send('Performance.getMetrics')).metrics.find((x) => x.name === 'TaskDuration').value; })) });
+  const a = await read(); await sleep(15000); const z = await read(); const s = (z.t - a.t) / 1000;
+  say(`cpu  ${label}: all ${pages.length} tabs ${((z.cpu - a.cpu) / s).toFixed(2)} cores, main thread per tab ${z.task.map((x, i) => ((x - a.task[i]) / s * 100).toFixed(1) + '%').join(' ')}`);
+  b.ws.close();
+}
+
 const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Finn', 'Gus', 'Hal', 'Ivy', 'Jo'];
 const S = 'window.MafiaCamp._S';
 const sending = `(() => { let n = 0; ${S}.conns.forEach(c => { const pc = c.pc; if (pc && pc.getSenders().some(s => s.track)) n++; }); return n; })()`;
@@ -96,6 +111,7 @@ try {
   say(`mesh: ${N} players connected to ${N - 1} others in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await sleep(2500);
   for (const p of pages) check(await p.eval(frames) === N - 1 && await p.eval(sending) === N - 1, `lobby p${p.i}: sees ${N - 1} videos, sends to ${N - 1}`);
+  await busy(pages, 'lobby');
   await pages[0].shot('lobby-desktop');
   await pages[1].shot('lobby-phone', true);
 
@@ -120,7 +136,7 @@ try {
       check(n === want, `${target} p${p.i} (${roles[p.i]}): sends to ${n} (expect ${want})`);
     }
     if (target === 'night') { await pages[0].shot('night'); await pages[1].shot('night-phone', true); }
-    if (target === 'day') await pages[0].shot('day');
+    if (target === 'day') { await busy(pages, 'day'); await pages[0].shot('day'); }
   }
   await pages[0].shot('vote');
   say(problems.length ? 'MESH FAILED: ' + problems.join(' | ') : 'MESH PASSED');

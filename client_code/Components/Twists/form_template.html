@@ -1,0 +1,14 @@
+---
+custom_component: true
+help_text: The small jobs of players who are out. They vote on one harmless twist for the next day. Hidden for everyone else.
+toolbox_item:
+  group: Mafia Camp
+  title: Twists
+---
+<div class="mcn-twists-wrap">
+  <div class="mcn-twists" anvil:name="box">
+    <h3 anvil:dom-node="head"></h3>
+    <anvil-component type="Label" name="line" prop:role='["fine"]'></anvil-component>
+    <anvil-component type="RepeatingPanel" name="chips" prop:item_template="mafia_camp_game.Items.Chip" prop:role='["chips"]'></anvil-component>
+  </div>
+</div>

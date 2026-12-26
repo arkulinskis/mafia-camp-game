@@ -1,0 +1,19 @@
+<anvil-form layout="mafia_camp_game.Layouts.Shell">
+  <anvil-block slot="content">
+    <div class="mcn-page mcn-narrow" anvil:name="root">
+      <h1>Mafia Camp admin</h1>
+      <div class="mcn-gap" anvil:name="out_box">
+        <p class="lead">Sign in with an admin account. Players never need one.</p>
+        <anvil-component type="Button" name="in_button" prop:text="Sign in" prop:role='["btn", "primary"]'></anvil-component>
+      </div>
+      <div class="mcn-gap" anvil:name="in_box">
+        <anvil-component type="Label" name="status" prop:role='["note"]'></anvil-component>
+        <button type="button" class="switch" role="switch" anvil:name="sale_switch" anvil:on-dom:click="self.sale_click"><i></i><span>Sell the Night pack and the Company evening</span></button>
+        <h2>Purchases</h2>
+        <anvil-component type="Label" name="empty" prop:text="No purchases yet." prop:role='["fine"]'></anvil-component>
+        <anvil-component type="RepeatingPanel" name="rows" prop:item_template="mafia_camp_game.Items.SaleRow" prop:role='["mcn-rows"]'></anvil-component>
+        <anvil-component type="Button" name="bye_button" prop:text="Sign out" prop:role='["btn", "ghost-btn"]'></anvil-component>
+      </div>
+    </div>
+  </anvil-block>
+</anvil-form>
