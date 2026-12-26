@@ -15,7 +15,7 @@ class Notebook(NotebookTemplate):
     def show_for(self, v):
         my = v.get("my") or {}
         checks = my.get("checks") or [] if my.get("role") == "ranger" else []
-        items = [{"text": "Night %s: %s %s" % (c["day"], mc.name_of(v, c["pid"]), "is Mafia!" if c["mafia"] else "is innocent."),
+        items = [{"text": "Night %s: %s %s" % (c["day"], mc.name_of(v, c["pid"]), mc.words(v)["is_bad"] if c["mafia"] else mc.words(v)["is_ok"]),
                   "mafia": bool(c["mafia"])} for c in checks]
         self.box.visible = bool(items)
         if items != self._key:

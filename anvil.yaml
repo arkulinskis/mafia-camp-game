@@ -1,5 +1,17 @@
 allow_embedding: false
 db_schema:
+  app_settings:
+    client: none
+    columns:
+    - admin_ui: {order: 0, width: 200}
+      name: key
+      type: string
+    - admin_ui: {order: 1, width: 200}
+      name: value
+      type: simpleObject
+    indexes: []
+    server: full
+    title: App settings
   error_log:
     client: none
     columns:
@@ -31,6 +43,36 @@ db_schema:
     indexes: []
     server: full
     title: Error log
+  evenings:
+    client: none
+    columns:
+    - admin_ui: {order: 0, width: 200}
+      name: key
+      type: string
+    - admin_ui: {order: 1, width: 200}
+      name: secret
+      type: string
+    - admin_ui: {order: 2, width: 200}
+      name: owner
+      type: string
+    - admin_ui: {order: 3, width: 200}
+      name: name
+      type: string
+    - admin_ui: {order: 4, width: 200}
+      name: data
+      type: simpleObject
+    - admin_ui: {order: 5, width: 200}
+      name: starts
+      type: datetime
+    - admin_ui: {order: 6, width: 200}
+      name: ends
+      type: datetime
+    - admin_ui: {order: 7, width: 200}
+      name: created
+      type: datetime
+    indexes: []
+    server: full
+    title: Evenings
   friendships:
     client: none
     columns:
@@ -54,6 +96,52 @@ db_schema:
       type: datetime
     server: full
     title: Friendships
+  item_purchases:
+    client: none
+    columns:
+    - admin_ui: {order: 0, width: 200}
+      name: user
+      target: users
+      type: link_single
+    - admin_ui: {order: 1, width: 200}
+      name: email
+      type: string
+    - admin_ui: {order: 2, width: 200}
+      name: product
+      type: string
+    - admin_ui: {order: 3, width: 200}
+      name: ref
+      type: string
+    - admin_ui: {order: 4, width: 200}
+      name: status
+      type: string
+    - admin_ui: {order: 5, width: 200}
+      name: amount
+      type: number
+    - admin_ui: {order: 6, width: 200}
+      name: currency
+      type: string
+    - admin_ui: {order: 7, width: 200}
+      name: session
+      type: string
+    - admin_ui: {order: 8, width: 200}
+      name: payment_intent
+      type: string
+    - admin_ui: {order: 9, width: 200}
+      name: expires
+      type: datetime
+    - admin_ui: {order: 10, width: 200}
+      name: created
+      type: datetime
+    - admin_ui: {order: 11, width: 200}
+      name: updated
+      type: datetime
+    - admin_ui: {order: 12, width: 200}
+      name: note
+      type: string
+    indexes: []
+    server: full
+    title: Item purchases
   players:
     client: none
     columns:
@@ -174,6 +262,33 @@ db_schema:
       type: datetime
     server: full
     title: Signals
+  teams:
+    client: none
+    columns:
+    - admin_ui: {order: 0, width: 200}
+      name: key
+      type: string
+    - admin_ui: {order: 1, width: 200}
+      name: secret
+      type: string
+    - admin_ui: {order: 2, width: 200}
+      name: owner
+      type: string
+    - admin_ui: {order: 3, width: 200}
+      name: name
+      type: string
+    - admin_ui: {order: 4, width: 200}
+      name: data
+      type: simpleObject
+    - admin_ui: {order: 5, width: 200}
+      name: created
+      type: datetime
+    - admin_ui: {order: 6, width: 200}
+      name: ends
+      type: datetime
+    indexes: []
+    server: full
+    title: Teams
   users:
     client: none
     columns:
@@ -231,6 +346,8 @@ metadata:
 name: mafia-camp-game
 native_deps:
   head_html: |-
+    <link rel="stylesheet" href="_/theme/nd.css?v=5bbedab50d">
+    <script defer src="_/theme/nd-stage.js?v=e8e42a9000"></script>
     <!-- Prepsto feedback panel (the only feedback channel): every Submit feedback link (data-prepsto-open) opens it -->
     <script src="https://prepsto.com/_/theme/widget.js" data-prepsto="8ta2479" data-button="false" data-label="Submit feedback" async></script>
     <script src="_/theme/legal-kit.js?v=16b42c78e2"></script>
@@ -275,8 +392,9 @@ native_deps:
     <link rel="apple-touch-icon" href="_/theme/apple-touch-icon.png?v=371ffeeaaf">
     <script src="_/theme/app-kit.js?v=a1d0d2a93f"></script>
     <link rel="stylesheet" href="_/theme/icons.css?v=8f508d76cd">
-    <link rel="stylesheet" href="_/theme/app.css?v=6410008758">
-    <script src="_/theme/ark-music.js?v=39180862e8"></script>
+    <link rel="stylesheet" href="_/theme/app.css?v=b2b72d8220">
+    <script src="_/theme/ark-music.js?v=4ee0f1e082"></script>
+    <script src="_/theme/mc-stories.js?v=0"></script>
     <script src="_/theme/mc-engine.js?v=1a49da3a9f"></script>
     <script>
     /* Keep our tab icon: Anvil adds its own <link rel="icon">, so drop any other icon link. */

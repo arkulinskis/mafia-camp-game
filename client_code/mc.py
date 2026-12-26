@@ -39,9 +39,10 @@ def js_value(x):
 
 
 ROLES = py_value(E.roles)
+STORIES = py_value(E.stories)   # names, verbs and panel texts per kind of night (theme/assets/mc-stories.js)
 COLORS = py_value(E.colors)
 PHASES = {
-    "lobby": ("🔥", "Campfire"), "roles": ("🎭", "Roles"), "night": ("🌙", "Night"), "dawn": ("🌅", "Dawn"),
+    "lobby": ("🔥", "Campfire"), "warmup": ("🍪", "Practice vote"), "roles": ("🎭", "Roles"), "night": ("🌙", "Night"), "dawn": ("🌅", "Dawn"),
     "day": ("☀️", "Day"), "vote": ("🗳️", "Vote"), "verdict": ("🚌", "Verdict"), "over": ("🏁", "Game over"),
 }
 
@@ -110,8 +111,44 @@ def setup():
 
 
 # ---------------------------------------------------------------- for the Forms
-def enter(action, name, code, status=None):
-    return bool(E.enter(action, name, code, status))
+def enter(action, name, code, status=None, **opts):
+    """create / join / practice / event_join; opts: kind ("phone", "screen"), link, camp, team, role, theme."""
+    return bool(E.enterWith(action, name, code, status, json.dumps(opts)))
+
+
+def api(action, quiet=False, **payload):
+    """A request outside the 2 s poll (team, evening, shop, picture story). None after an error (shown unless quiet);
+    api_error() is the last one's code."""
+    r = json.loads(E.api(action, json.dumps(payload)))
+    _s["error"] = None if r["ok"] else (r.get("code") or "error", r.get("error") or "Something went wrong.")
+    if r["ok"]:
+        return r["data"]
+    if not quiet:
+        state.toast(r["error"], "error")
+    return None
+
+
+def api_error():
+    """(code, message) of the last api() call, or (None, "")."""
+    return _s.get("error") or (None, "")
+
+
+def words(v=None):
+    """The words of this camp's kind of night."""
+    return STORIES.get((v or _s["view"] or {}).get("variant") or "camp") or STORIES["camp"]
+
+
+def link(page, key):
+    """An address to share: https://.../#team/<id>.<secret>"""
+    return "%s%s#%s/%s" % (window.location.origin, window.location.pathname, page, key)
+
+
+def copy(text, done="Copied."):
+    try:
+        window.navigator.clipboard.writeText(text)
+        state.toast(done)
+    except Exception:   # no clipboard here: show it to copy by hand
+        _copy(text)
 
 
 def act(action, **payload):
@@ -161,6 +198,6 @@ def color(p):
     return COLORS[((p.get("seat") or 1) - 1) % len(COLORS)]
 
 
-def role_label(role):
-    r = ROLES.get(role or "")
+def role_label(role, v=None):
+    r = words(v)["roles"].get(role or "")
     return (r["icon"] + " " + r["name"]) if r else "?"

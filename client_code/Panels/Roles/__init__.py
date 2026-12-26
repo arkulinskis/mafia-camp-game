@@ -12,9 +12,11 @@ class Roles(RolesTemplate):
 
     def update(self, v):
         my = v.get("my") or {}
-        role = mc.ROLES.get(my.get("role") or "")
+        role = mc.words(v)["roles"].get(my.get("role") or "")
         self.watching.visible = not role
         self.card.visible = self.hint.visible = bool(role)
+        self.watch_note.text = ("Everyone has a secret role on their phone now. This screen never shows one." if my.get("kind") == "screen"
+                                else "Roles are being handed out. You are watching this round.")
         if not role:
             return
         for side in ("mafia", "town", "alone"):

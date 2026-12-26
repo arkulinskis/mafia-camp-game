@@ -32,3 +32,6 @@ assert st.get("signedIn") is False, st
 print("legal_state ok")
 
 runpy.run_path(str(HERE / "test_game.py"), run_name="__main__")
+runpy.run_path(str(HERE / "test_stories.py"), run_name="__main__")
+runpy.run_path(str(HERE / "test_nights.py"), run_name="__main__")
+print("ALL OK")

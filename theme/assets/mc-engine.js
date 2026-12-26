@@ -4,7 +4,9 @@
  *   MafiaCamp.init(bridge, host)      bridge(action, payloadJson) -> Promise<jsonString>   (mc.py -> server game.mc_api)
  *                                     host = Python callbacks: toast(msg, kind), confirm(text, yes) -> Promise<bool>,
  *                                     entered(), view(json), left(msg), dock(), copy(url)
- *   MafiaCamp.enter(action, name, code, status)   create / join: camera, server, call, polling. status('camera'|'walking')
+ *   MafiaCamp.enterWith(action, name, code, status, optsJson)   create / join / practice / event_join: camera (not for a
+ *                                     phone in the meeting room or the practice round), server, call, polling
+ *   MafiaCamp.api(action, payloadJson)   a request outside a camp (team, evening, shop) -> {ok, data | error}
  *   MafiaCamp.mountGrid(el), bindClock(timerEl, barEl)   the Room page's video tiles and phase clock
  *   MafiaCamp.act(action, payloadJson), leave(), copyInvite(), toggleMic(), toggleCam(), toggleSound(), media(),
  *   confetti(), homeSky(), saved(key), view(), roles (ROLES), colors (SEAT_COLORS)
@@ -30,13 +32,14 @@
     callId: '', ready: false, ice: null, seen: new Set(), fastTimer: null, inboxBusy: false, stream: null, audioTrack: null, videoTrack: null, hasCam: false, hasMic: false,
     mic: true, cam: true, conns: new Map(), tried: new Map(), tiles: new Map(), analysers: new Map(),
     audioCtx: null, pollTimer: null, tickTimer: null, meterTimer: null, polling: false, busy: false,
-    lastPhase: '', failures: 0, needsTap: false, grid: null, host: {}, clockEl: null, barEl: null,
+    lastPhase: '', failures: 0, needsTap: false, silent: false, spoken: '', voiceTimer: null, grid: null, host: {}, clockEl: null, barEl: null,
   };
   MC._S = S;
 
   var SEAT_COLORS = ['#ff8a3d', '#4fd1a1', '#8fb3ff', '#ff6fae', '#ffd166', '#b58cff', '#5ad1e6', '#ff7a6b', '#a3e36b', '#f4a3ff'];
   var PHASES = {
     lobby: { icon: '🔥', label: 'Campfire', sky: 'dusk' },
+    warmup: { icon: '🍪', label: 'Practice vote', sky: 'dusk' },
     roles: { icon: '🎭', label: 'Roles', sky: 'dusk' },
     night: { icon: '🌙', label: 'Night', sky: 'night' },
     dawn: { icon: '🌅', label: 'Dawn', sky: 'dawn' },
@@ -45,23 +48,9 @@
     verdict: { icon: '🚌', label: 'Verdict', sky: 'day' },
     over: { icon: '🏁', label: 'Game over', sky: 'dusk' },
   };
-  var ROLES = {
-    mafia: { name: 'The Mafia', icon: '🔪', side: 'mafia',
-      short: 'Pick a victim each night. Act innocent by day.',
-      long: 'Each night you and your partners choose one camper to get rid of. At night only the Mafia can see and hear each other. By day, blend in. You win when the Mafia are as many as everyone else.' },
-    nurse: { name: 'Camp Nurse', icon: '🩹', side: 'town',
-      short: 'Protect one camper each night.',
-      long: 'Each night pick someone to protect, yourself included. If the Mafia attack them, they survive. Not the same person two nights in a row. You win with the Campers.' },
-    ranger: { name: 'The Ranger', icon: '🔦', side: 'town',
-      short: 'Investigate one camper each night.',
-      long: 'Each night shine your flashlight on someone. At dawn you learn whether they are Mafia. Share it carefully: the Mafia will come for you. You win with the Campers.' },
-    camper: { name: 'Camper', icon: '🏕️', side: 'town',
-      short: 'Find the Mafia and vote them out.',
-      long: 'No night job: you sleep. By day, listen, ask questions and vote. You win when every Mafia member has been sent home.' },
-    prankster: { name: 'The Prankster', icon: '🤡', side: 'alone',
-      short: 'Get yourself voted out by day.',
-      long: 'You win alone if the camp votes you out during the day. Be just suspicious enough. If the Mafia get you at night, you lose.' },
-  };
+  // Role names, verbs and icons per kind of night (theme + work-safe setting): theme/assets/mc-stories.js
+  var STORIES = window.MC_STORIES;
+  function W() { return STORIES[(S.view && S.view.variant) || 'camp'] || STORIES.camp; }
 
   // ------------------------------------------------------------------------------------------------ tiny helpers
   function h(tag, attrs) {
@@ -98,9 +87,11 @@
     (window.crypto || window.msCrypto).getRandomValues(a);
     return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   }
+  var WITH_PASS = { create: 1, settings: 1, evening: 1, event_new: 1, shop: 1 };  // the links of what was bought in this browser
   function api(action, payload) {
     payload = payload || {};
     payload.token = S.token;
+    if (WITH_PASS[action]) payload.pass = store('passes') || '';
     if (S.code && !payload.code) payload.code = S.code;
     return Promise.resolve(S.bridge(action, JSON.stringify(payload))).then(function (txt) {
       var r = JSON.parse(txt);
@@ -149,7 +140,7 @@
   }
   function chime(notes) {
     var ctx = S.audioCtx;
-    if (!ctx || store('sound') === 'off') return;
+    if (!ctx || S.silent || store('sound') === 'off') return;
     var t = ctx.currentTime + 0.02;
     notes.forEach(function (f, i) {
       var o = ctx.createOscillator(), g = ctx.createGain();
@@ -166,16 +157,53 @@
   // browser (never into the call), kept quiet, and dips further while people talk (day + vote). The Sounds button
   // turns it off with the chimes.
   var PHASE_MUSIC = {
-    lobby: ['midwest-western', 'a-boy-and-his-friends'], roles: ['waves'], night: ['spiralis', 'the-labyrinth'], dawn: ['bright-road', 'coming-home'], day: ['bright-road', 'coming-home'],
+    lobby: ['midwest-western', 'a-boy-and-his-friends'], warmup: ['midwest-western', 'a-boy-and-his-friends'], roles: ['waves'], night: ['spiralis', 'the-labyrinth'], dawn: ['bright-road', 'coming-home'], day: ['bright-road', 'coming-home'],
     vote: ['dark-terrain', 'insurgence'], verdict: ['waves', 'rescue-gone-wrong'], over: ['nailed-it', 'paving-a-way', 'midwest-western']
   };
   function music(phase) {
     var M = window.ArkMusic;
     if (!M) return;
+    if (S.silent) { M.stop(0.5); return; }
     M.enabled(store('sound') !== 'off');
     if (!phase || !PHASE_MUSIC[phase]) { M.stop(1.5); return; }
     M.play(PHASE_MUSIC[phase], { volume: 0.22, fade: 2 });
     M.duck(phase === 'day' || phase === 'vote' ? 0.55 : 1, 1);
+  }
+
+  // ------------------------------------------------------------------------------------------------ the narrator's voice
+  // The device reads the narrator's line aloud (speechSynthesis). Only voices that live on the device are used, so no
+  // text leaves it. While it talks, this microphone pauses: otherwise everybody would hear the narrator twice.
+  function voiceOn() {
+    var v = S.view, set = store('voice');
+    if (!window.speechSynthesis || S.silent || !v) return false;
+    return set ? set === 'on' : !!(v.evening || v.my.kind === 'screen');
+  }
+  function micPause(on) {
+    clearTimeout(S.voiceTimer);
+    if (S.audioTrack && S.hasMic) S.audioTrack.enabled = on ? false : S.mic;
+    if (on) S.voiceTimer = setTimeout(function () { micPause(false); }, 20000);  // never leave anybody muted
+  }
+  function hush() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    micPause(false);
+  }
+  function narrate(v) {
+    var n = v.narr;
+    if (!n || n.id === S.spoken) return;
+    S.spoken = n.id;
+    if (!voiceOn()) return;
+    var voices = window.speechSynthesis.getVoices().filter(function (x) { return x.localService && /^en/i.test(x.lang); });
+    if (!voices.length) return;
+    var u = new SpeechSynthesisUtterance(n.say || n.text);
+    u.voice = voices.find(function (x) { return x.default; }) || voices[0];
+    u.lang = u.voice.lang; u.rate = 0.98; u.volume = 0.9;
+    hush();
+    u.onstart = function () { micPause(true); if (window.ArkMusic) window.ArkMusic.duck(0.3, 0.3); };
+    u.onend = u.onerror = function () {
+      micPause(false);
+      if (window.ArkMusic && S.view) window.ArkMusic.duck(S.view.phase === 'day' || S.view.phase === 'vote' ? 0.55 : 1, 1);
+    };
+    window.speechSynthesis.speak(u);
   }
 
   // ------------------------------------------------------------------------------------------------ camera + mic
@@ -370,7 +398,7 @@
   // Would `from` send their camera + mic to `to` right now?
   function sends(from, to, v) {
     var ph = v.phase;
-    if (ph === 'lobby' || ph === 'over' || ph === 'roles') return true;
+    if (ph === 'lobby' || ph === 'warmup' || ph === 'over' || ph === 'roles') return true;
     if (!from.alive) return !to.alive;
     if (ph === 'night') return from.role === 'mafia' && (!to.alive || to.role === 'mafia');
     return true;
@@ -426,7 +454,7 @@
   function poll() {
     if (S.polling || !S.code) return;
     S.polling = true;
-    api('state', { peer_id: S.ready ? S.callId : '', media: (S.mic ? 'm' : '') + (S.cam ? 'c' : '') })
+    api('state', { peer_id: S.ready ? S.callId : '', media: S.silent ? '' : (S.mic ? 'm' : '') + (S.cam ? 'c' : '') })
       .then(function (v) { S.failures = 0; setView(v); (v.signals || []).forEach(onSignal); })
       .catch(function (e) {
         if (e.code === 'not_in_room' || e.code === 'no_room') { leaveLocal(e.message); return; }
@@ -451,35 +479,47 @@
     S.view = v; S.viewAt = Date.now();
     if (before && before.phase !== v.phase) {
       if (PHASE_SOUND[v.phase]) chime(PHASE_SOUND[v.phase]);
-      if (v.phase === 'night' && v.my.alive && !v.my.ghost && v.my.role !== 'mafia') toast('Night falls. Your camera and mic are off to everyone until morning. 🌙');
+      if (v.phase === 'night' && v.my.alive && !v.my.ghost && v.my.role !== 'mafia') toast((v.my.kind === 'screen' ? 'Night falls. This screen is dark and silent until morning.' : S.silent ? 'Night falls.' : 'Night falls. Your camera and mic are off to everyone until morning.') + ' 🌙');
     }
     if (!before || before.phase !== v.phase) music(v.phase);
     setSky((PHASES[v.phase] || PHASES.lobby).sky);
+    document.documentElement.setAttribute('data-night', (v.settings && v.settings.theme) || 'camp');
     renderTiles();
     tick();
     try { if (S.host.view) S.host.view(JSON.stringify(v)); } catch (e) { console.warn('[view]', e); }
     routeAll();
     syncMesh();
+    narrate(v);
   }
   // ------------------------------------------------------------------------------------------------ joining + leaving
-  function enter(action, name, code, status) {
+  // opts: {kind: 'phone' | 'screen', link, camp, team, role, theme, safe}. A phone in the meeting room and the practice
+  // round need no camera, no microphone and no call.
+  function enter(action, name, code, status, opts) {
+    opts = opts || {};
     name = (name || '').trim();
     if (!name) { toast('Pick a camp name first.', 'warn'); return Promise.resolve(false); }
     store('name', name);
     S.name = name;
     audioCtx();  // a click: browsers allow sound from now on
-    if (status) status('camera');
-    return getMedia().then(function (real) {
-      setupStream(real);
+    S.silent = opts.kind === 'phone';
+    var still = S.silent || action === 'practice';
+    if (status) status(still ? 'walking' : 'camera');
+    return (still ? Promise.resolve(null) : getMedia()).then(function (real) {
+      if (still) { S.hasCam = S.hasMic = S.mic = S.cam = false; } else setupStream(real);
       if (status) status('walking');
-      return api(action, { name: name, code: code });
+      var p = { name: name, code: code };
+      Object.keys(opts).forEach(function (k) { if (opts[k] != null) p[k] = opts[k]; });
+      return api(action, p);
     }).then(function (v) {
       S.code = v.code;
-      store('room', v.code);
-      try { history.replaceState(null, '', '#' + v.code); } catch (e) { /* file:// */ }
+      if (action !== 'practice') {
+        store('room', v.code);
+        store('kind', opts.kind || null);  // a reload sits down the same way
+        try { history.replaceState(null, '', '#' + v.code); } catch (e) { /* file:// */ }
+      }
       setView(v);
       try { if (S.host.entered) S.host.entered(); } catch (e) { console.warn('[entered]', e); }
-      startCall();
+      if (!still) startCall();
       clearInterval(S.pollTimer); S.pollTimer = setInterval(poll, 2000);
       clearInterval(S.tickTimer); S.tickTimer = setInterval(tick, 250);
       clearInterval(S.meterTimer); S.meterTimer = setInterval(meter, 150);
@@ -492,14 +532,16 @@
     });
   }
   function leaveLocal(msg) {
+    hush(); S.spoken = ''; S.silent = false;
     clearInterval(S.pollTimer); clearInterval(S.tickTimer); clearInterval(S.meterTimer);
     S.conns.forEach(function (c, id) { dropConn(id); });
     S.analysers.forEach(function (a, key) { unwatchAudio(key); });
     clearInterval(S.fastTimer); S.fastTimer = null;
     S.ready = false; S.callId = ''; S.seen.clear(); S.view = null; S.code = ''; S.tiles.clear(); S.tried.clear();
     S.grid = null; S.clockEl = null; S.barEl = null;
+    document.documentElement.removeAttribute('data-night');
     stopStream();
-    store('room', null);
+    store('room', null); store('kind', null);
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* fine */ }
     music(null);
     homeSky();
@@ -518,15 +560,16 @@
   function copyInvite() {
     var url = location.origin + location.pathname + '#' + S.code;
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-      navigator.share({ title: 'Mafia Camp', text: 'Join my camp: code ' + S.code, url: url }).catch(function () { /* closed */ });
+      navigator.share({ title: W().brand, text: 'Join us: code ' + S.code, url: url }).catch(function () { /* closed */ });
       return;
     }
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(
-      function () { toast('Invite link copied. Send it to your campers!'); },
+      function () { toast('Invite link copied. Send it to everyone who plays!'); },
       function () { if (S.host.copy) S.host.copy(url); });
   }
   function toggleMic() {
     if (!S.hasMic) { toast('No microphone was found.', 'warn'); return; }
+    clearTimeout(S.voiceTimer);
     S.mic = !S.mic; S.audioTrack.enabled = S.mic; store('mic', S.mic ? null : 'off');
     renderDock(); poll();
   }
@@ -560,24 +603,30 @@
   }
   function phaseTotal(v) {
     var s = v.settings || {};
-    return { roles: 12, dawn: 9, verdict: 9, night: s.night_seconds, day: s.day_seconds, vote: s.vote_seconds }[v.phase] || 0;
+    return { lobby: 180, warmup: 40, over: 75, roles: 12, dawn: 9, verdict: 9, night: s.night_seconds, day: s.day_seconds, vote: s.vote_seconds }[v.phase] || 0;
   }
 
   // ---- tiles
   function pickMode(v) {
-    var my = v.my, m = me();
+    var my = v.my, m = me(), w = W();
+    if (v.phase === 'warmup') {
+      return { action: 'warm', selected: my.warm || null, verb: '🍪 Best snacks', chosen: 'Your vote', can: function (p) { return p.kind !== 'screen'; } };
+    }
+    if (v.practice && v.phase === 'day' && my.alive) {
+      return { action: 'say', selected: null, verb: '👉 Point at', chosen: '', can: function (p) { return p.alive && p.playing && p.pid !== v.me; } };
+    }
     if (m && my.ghost && my.role && (v.phase === 'day' || v.phase === 'vote')) {
       // ghost bets (2026-11-20): guess who the living send home today
-      return { action: 'bet', selected: my.bet && my.bet !== 'skip' ? my.bet : null, verb: '👻 Bet', chosen: 'Your bet',
+      return { action: 'bet', selected: my.bet && my.bet !== 'skip' ? my.bet : null, verb: w.gi + ' Bet', chosen: 'Your bet',
         can: function (p) { return p.alive && p.playing; } };
     }
-    if (!m || !my.alive || my.ghost) return null;
+    if (!m || !my.alive || my.ghost || !m.playing) return null;
     if (v.phase === 'night' && (my.role === 'mafia' || my.role === 'nurse' || my.role === 'ranger')) {
       var team = my.team || [];
       return {
         action: 'act', selected: my.pick || null,
-        verb: { mafia: '🔪 Target', nurse: '🩹 Protect', ranger: '🔦 Check' }[my.role],
-        chosen: { mafia: 'Your target', nurse: 'Protected', ranger: 'Checking' }[my.role],
+        verb: w.verbs[my.role],
+        chosen: w.chosen[my.role],
         can: function (p) {
           if (!p.alive || !p.playing) return false;
           if (my.role === 'mafia') return team.indexOf(p.pid) < 0;
@@ -616,12 +665,13 @@
     var v = S.view, mode = v && pickMode(v);
     if (!mode) return;
     var target = mode.selected === pid ? null : pid;
-    if (mode.action === 'vote') act('vote', { target: target });
+    if (mode.action === 'warm' || mode.action === 'say') act(mode.action, { target: target });
+    else if (mode.action === 'vote') act('vote', { target: target });
     else if (mode.action === 'bet') act('bet', { target: target });
     else act('act', { target: target });
   }
   function renderTiles() {
-    var v = S.view, grid = S.grid;
+    var v = S.view, grid = S.grid, w = W(), ROLES = w.roles;
     if (!v || !grid) return;
     var list = players().slice().sort(function (a, b) { return (a.seat || 0) - (b.seat || 0); });
     var keep = {};
@@ -646,22 +696,31 @@
       el.classList.toggle('away', !!p.away && !mine);
       el.classList.toggle('hot', !!(v.phase === 'day' && v.hot && v.hot.pid === p.pid));
       var asleep = !visible && p.alive && v.phase === 'night';
+      var quiet = p.bot || p.kind === 'phone' || S.silent || v.practice;  // no video to wait for
       el.classList.toggle('asleep', asleep);
       el.classList.toggle('hidden-media', !visible);
-      el.classList.toggle('connecting', !mine && visible && !hasStream && !p.away);
+      el.classList.toggle('connecting', !mine && visible && !hasStream && !p.away && !quiet);
+      el.classList.toggle('sitting', !!p.sit);
+      el.classList.toggle('screen', p.kind === 'screen');
       el.classList.toggle('camoff', mine ? !S.cam : !p.cam);
       el.querySelector('.seat').textContent = p.seat;
       el.querySelector('.tname').textContent = mine ? p.name + ' (you)' : p.name;
       var icons = [];
       if (p.host) icons.push('<span title="Host">👑</span>');
-      if (!(mine ? S.mic : p.mic)) icons.push('<span title="Muted">🔇</span>');
+      if (!quiet && !(mine ? S.mic : p.mic)) icons.push('<span title="Muted">🔇</span>');
+      if ((v.hands || []).indexOf(p.pid) >= 0) icons.push('<span title="Would like to speak">🙋</span>');
+      if (p.voted && v.phase !== 'verdict') icons.push('<span title="Has voted">✅</span>');
       if (p.ready) icons.push('<span title="Ready to vote">✋</span>');
       el.querySelector('.ticons').innerHTML = icons.join('');
       // cover
       var ic = '', tx = '';
-      if (v.phase !== 'lobby' && !p.alive) { ic = '👻'; tx = p.playing ? (p.role ? ROLES[p.role].name : 'Out') : 'Watching'; }
+      if (v.phase !== 'lobby' && !p.alive) { ic = w.gi; tx = p.playing ? (p.role ? ROLES[p.role].name : 'Out') : 'Watching'; }
       else if (asleep) { ic = '💤'; tx = 'Asleep'; }
       else if (p.away && !mine) { ic = '📶'; tx = 'Away'; }
+      else if (p.sit && !p.playing) { ic = '🪑'; tx = 'Sitting out'; }
+      else if (p.bot) { ic = '🤖'; tx = 'Robot'; }
+      else if (p.kind === 'phone') { ic = '📱'; tx = 'In the room'; }
+      else if (quiet && !hasStream || quiet && mine) { ic = initials(p.name); tx = p.kind === 'screen' ? 'The big screen' : S.silent ? 'On the screen' : ''; }
       else if (!visible) { ic = '🌫️'; tx = ''; }
       else if (!mine && !hasStream) { ic = '⏳'; tx = 'Connecting…'; }
       else if (mine ? !S.cam : !p.cam) { ic = initials(p.name); tx = 'Camera off'; }
@@ -672,8 +731,8 @@
       var tags = [];
       if (p.role && (mine || v.phase === 'over' || v.my.ghost || v.my.role === 'mafia') && p.alive) tags.push(tag(ROLES[p.role].icon + ' ' + ROLES[p.role].name, p.role));
       if (v.phase === 'over' && p.role && !p.alive) tags.push(tag(ROLES[p.role].icon + ' ' + ROLES[p.role].name, p.role));
-      if (picks[p.pid]) tags.push(tag('🔪 ' + picks[p.pid].join(', '), 'mafia'));
-      if (checks[p.pid] !== undefined && p.pid !== v.me) tags.push(tag(checks[p.pid] ? '🔦 Mafia!' : '🔦 Innocent', checks[p.pid] ? 'mafia' : 'ok'));
+      if (picks[p.pid]) tags.push(tag(ROLES.mafia.icon + ' ' + picks[p.pid].join(', '), 'mafia'));
+      if (checks[p.pid] !== undefined && p.pid !== v.me) tags.push(tag(ROLES.ranger.icon + ' ' + (checks[p.pid] ? w.tag_bad : w.tag_ok), checks[p.pid] ? 'mafia' : 'ok'));
       if (v.phase === 'day' && v.hot && v.hot.pid === p.pid) tags.push(tag('🔥 Hot seat', 'hot'));
       if (votes[p.pid]) tags.push(tag('🗳️ ' + votes[p.pid].length, 'vote', votes[p.pid].join(', ')));
       var tg = el.querySelector('.tags');
@@ -746,6 +805,20 @@
   };
   MC.enter = enter;
   MC.leave = leave;
+  MC.enterWith = function (action, name, code, status, optsJson) { return enter(action, name, code, status, JSON.parse(optsJson || '{}')); };
+  MC.api = function (action, payloadJson) { return api(action, JSON.parse(payloadJson || '{}')).then(function (d) { return JSON.stringify({ ok: true, data: d }); }, function (e) { return JSON.stringify({ ok: false, error: e.message, code: e.code }); }); };
+  MC.voice = voiceOn;
+  MC.canSpeak = function () { return !!window.speechSynthesis && !S.silent; };
+  MC.toggleVoice = function () {
+    var on = !voiceOn(); store('voice', on ? 'on' : 'off');
+    if (on) { S.spoken = ''; if (S.view) narrate(S.view); } else hush();
+    renderDock();
+  };
+  MC.keep = function (key, value) { return store(key, value || null); };
+  MC.addPass = function (sid) {
+    var all = (store('passes') || '').split(',').filter(function (x) { return x && x !== sid; });
+    store('passes', [sid].concat(all).slice(0, 4).join(','));
+  };
   MC.act = function (action, payloadJson) { return act(action, payloadJson ? JSON.parse(payloadJson) : {}); };
   MC.copyInvite = copyInvite;
   MC.toggleMic = toggleMic;
@@ -761,7 +834,8 @@
   MC.saved = function (key) { return store(key) || ''; };
   MC.homeSky = homeSky;
   MC.confetti = function () { if (S.view) confetti(); };
-  MC.roles = ROLES;
+  MC.stories = STORIES;
+  MC.roles = STORIES.camp.roles;
   MC.colors = SEAT_COLORS;
 })();
 

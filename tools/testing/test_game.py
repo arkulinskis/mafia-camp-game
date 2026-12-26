@@ -70,7 +70,7 @@ assert not r["ok"] and r["code"] == "bad_input", r
 # ---- lobby
 v = ok("create", token=tok(0), name="Ana")
 code = v["code"]
-assert v["host"] == v["me"] and v["phase"] == "lobby" and len(code) == 4
+assert v["host"] == v["me"] and v["phase"] == "lobby" and len(code) == 6
 names = ["Ana", "Ben", "Cy", "Dee", "Eve", "Finn", "Gus", "Hal", "Ivy", "Jo"]
 pids = {0: v["me"]}
 for i in range(1, 10):
@@ -249,4 +249,4 @@ for _ in range(60):
   v = ok("state", token=tok(41), code=c3)
 assert v["host"] == v["me"], v["host"]
 print("host hand-over ok")
-print("ALL OK")
+print("game rules ok")

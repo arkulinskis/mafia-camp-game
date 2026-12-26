@@ -1,6 +1,7 @@
 from anvil import *
 
 from ._anvil_designer import NewsTemplate
+from ... import mc
 
 
 class News(NewsTemplate):
@@ -18,8 +19,10 @@ class News(NewsTemplate):
         self.text.text = r.get("text") or ("The sun comes up over the lake." if dawn else "")
         n, of = r.get("seers") or 0, r.get("bettors") or 0
         self.seers.visible = not dawn and of > 0
-        self.seers.text = ("👻 %d of %d ghosts saw it coming." % (n, of) if of > 1 else
-                           "👻 The ghost saw it coming." if n else "👻 The ghost didn't see that coming.")
+        w = mc.words(v)
+        self.seers.text = ("%s %d of %d %s saw it coming." % (w["gi"], n, of, w["ghosts"]) if of > 1 else
+                           "%s The %s saw it coming." % (w["gi"], w["ghost"]) if n else "%s The %s didn't see that coming." % (w["gi"], w["ghost"]))
+        self.twists.show_for(v)
         self.tally.visible = not dawn
         if not dawn:
             self.tally.show_for(v)

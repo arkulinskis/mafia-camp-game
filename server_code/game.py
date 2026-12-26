@@ -2,7 +2,7 @@
 
 One callable, mc_api(action, payload_json) -> JSON string {"ok": true, "data": ...} or {"ok": false, "error", "code"}.
 Nobody signs in: each browser makes a random secret `token` (kept in its local storage) and sends it with every
-request, plus the 4-letter camp `code`. Players also get a public `pid`, which is what other people see.
+request, plus the camp `code`. Players also get a public `pid`, which is what other people see.
 
 The video call itself is peer to peer (plain WebRTC in the browser). This server is the go-between: it stores each
 player's call id, passes the browsers' offer/answer notes (signal / inbox), and runs the game: roles, phases, timers, votes.
@@ -21,45 +21,28 @@ import anvil.server
 import anvil.tables as tables
 from anvil.tables import app_tables
 
+from . import stories
+
 MAX_PLAYERS = 10
 MIN_PLAYERS = 3
-CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"  # no I or O: easy to read out loud
+CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ"  # no vowels: a code never spells a word (or a page address)
+CODE_LEN = 6           # 64 million codes; camps from before 2026-12-26 have 4 letters and still work
+MISSES, MISS_WINDOW = 12, 600   # wrong codes or links one browser session may try in ten minutes
 AWAY_AFTER = 20        # seconds without a poll: shown as "away"
 DROP_AFTER = 45        # seconds without a poll in the lobby: removed from the camp
+EVENING_DAYS = 4       # ... and a round never lasts longer than this many days
+AWARDS_S = 75          # an automatic evening: time for the awards before the next round
+WELCOME_S = 180        # ... and for saying hello before the first
 ROOM_MAX_AGE_H = 24    # rooms untouched this long are cleaned up
-FIXED = {"roles": 12, "dawn": 9, "verdict": 9}
+FIXED = {"roles": 12, "dawn": 9, "verdict": 9, "warmup": 40}
 DEFAULT_SETTINGS = {"day_seconds": 120, "night_seconds": 40, "vote_seconds": 35, "reveal_roles": True, "prankster": False,
-                    "hot_seat": True}
-BOOL_SETTINGS = ("reveal_roles", "prankster", "hot_seat")
+                    "hot_seat": True, "theme": "camp", "safe": False, "twists": True}
+BOOL_SETTINGS = ("reveal_roles", "prankster", "hot_seat", "safe", "twists")
+PAID_THEMES = ("cabin", "train")   # part of the one-time Night pack, once payments are on (nights.py)
+# What the ones who are out can choose for the next day (they vote; it never touches who has which role)
+TWISTS = ("quick", "long", "secret", "kind")
 ALLOWED = {"day_seconds": (60, 90, 120, 180, 240, 300), "night_seconds": (25, 40, 60), "vote_seconds": (25, 35, 50)}
 ROLES = ("mafia", "nurse", "ranger", "prankster", "camper")
-
-DEATHS = [
-  "was found floating face-down in the canoe dock",
-  "never came back from the midnight snack run",
-  "was discovered tangled in the volleyball net",
-  "vanished from the archery range without a trace",
-  "was found in the arts-and-crafts cabin, glued to a lanyard",
-  "went to check a noise behind the boathouse and didn't return",
-  "was found under a pile of very suspicious s'mores",
-  "got lost on the night hike. Permanently",
-]
-SAVES = [
-  "The Camp Nurse was up all night with a first-aid kit. Somebody owes them a s'more.",
-  "Someone was attacked last night, but the Camp Nurse patched them up just in time.",
-  "A scream at 3 a.m.... then the Camp Nurse's flashlight. Everyone survived!",
-]
-QUIET = [
-  "A quiet night. Only the crickets were plotting.",
-  "Nobody was attacked last night. The Mafia must have overslept.",
-]
-EXILES = [
-  "is sent home on the early bus",
-  "is banished to the far side of the lake",
-  "is put in a canoe and gently pushed away",
-  "has to go home and explain this to their parents",
-]
-
 
 # The hot seat: at the start of each day every living camper gets a short turn in the spotlight (2026-11-20).
 HOT_TURN_MIN, HOT_TURN_MAX, HOT_SHARE = 8, 20, 0.6   # seconds per turn; the round takes at most 60% of the day
@@ -98,6 +81,13 @@ def _clean_name(name):
   return name
 
 
+def _clean_title(name):
+  name = " ".join(str(name or "").split())[:40]
+  if not name:
+    raise ApiError("Give it a name first.", "name")
+  return name
+
+
 def _check_token(token):
   token = str(token or "")
   if not (16 <= len(token) <= 64) or not all(c.isalnum() or c in "-_" for c in token):
@@ -105,9 +95,25 @@ def _check_token(token):
   return token
 
 
+def missed(check=False):
+  """Counts wrong codes and links per browser session, so nobody can sit there trying them out."""
+  try:
+    m = anvil.server.session.get("mc_miss") or [0, 0]
+    now = _now().timestamp()
+    if now - m[1] > MISS_WINDOW:
+      m = [0, now]
+    if check:
+      if m[0] >= MISSES:
+        raise ApiError("That's a lot of wrong codes. Please wait ten minutes and ask your host for the link.", "slow")
+      return
+    anvil.server.session["mc_miss"] = [m[0] + 1, m[1]]
+  except AttributeError:   # no session (a script outside a browser)
+    return
+
+
 def _room(code):
   code = str(code or "").strip().upper()
-  room = app_tables.rooms.get(code=code) if len(code) == 4 else None
+  room = app_tables.rooms.get(code=code) if len(code) in (4, CODE_LEN) else None
   if room is None:
     raise ApiError("There's no camp with the code %s. Check the code with your host." % (code or "…"), "no_room")
   return room
@@ -129,7 +135,33 @@ def _seconds_since(t, now):
   return 1e9 if t is None else (now - t).total_seconds()
 
 
+def is_bot(p):
+  return (p["token"] or "").startswith("bot:")   # _check_token never lets a browser use a ":"
+
+
+def extras(room):
+  """What the room remembers from round to round and the browser doesn't get to see as it is: the automatic evening,
+  the team or event it belongs to, who sits out, who plays by phone or is the room's screen. (Kept inside `settings`,
+  so rooms from before and a database without new tables keep working.)"""
+  return dict((room["settings"] or {}).get("_x") or {})
+
+
+def set_extras(room, **kw):
+  x = extras(room)
+  x.update(kw)
+  s = dict(room["settings"] or DEFAULT_SETTINGS)
+  s["_x"] = x
+  room["settings"] = s
+
+
+def kind_of(x, pid):
+  """"call" (camera and microphone), "phone" (sits in the room, plays silently) or "screen" (the room's laptop)."""
+  return (x.get("kinds") or {}).get(pid, "call")
+
+
 def _away(p, now):
+  if is_bot(p):
+    return False
   return _seconds_since(p["last_seen"], now) > AWAY_AFTER
 
 
@@ -223,23 +255,31 @@ def vote_result(game):
   return leaders[0], tally
 
 
-def hot_seat(order, day, day_seconds, elapsed):
-  """Whose turn it is in the hot seat. order = living campers in seat order. Returns {"pid", "left", "turn", "n",
-  "of", "prompt"} during the round, {"open": True} after it, or None when nobody can sit in it."""
+def hot_seat(order, day, day_seconds, elapsed, cuts=None, more=None, ring=None):
+  """Whose turn it is in the hot seat. order = living campers in seat order (ring = the order fixed this morning).
+  cuts = {pid: seconds} for turns that ended early (passed), more = {pid: extra seconds}. Returns {"pid", "left", "turn",
+  "n", "of", "prompt", "next"} during the round, {"open": True} after it, or None when nobody can sit in it."""
   n = len(order)
   if n < 2:
     return None
   turn = max(HOT_TURN_MIN, min(HOT_TURN_MAX, int(day_seconds * HOT_SHARE / n)))
   start = (max(1, day) - 1) % n
-  ring = order[start:] + order[:start]
-  i = int(max(0.0, elapsed) // turn)
-  if i >= n:
-    return {"open": True}
-  return {"pid": ring[i], "left": round(turn - (max(0.0, elapsed) - i * turn), 1), "turn": turn, "n": i + 1, "of": n,
-          "prompt": HOT_PROMPTS[(day * 3 + i) % len(HOT_PROMPTS)]}
+  if ring:
+    ring = [pid for pid in ring if pid in order]
+  else:
+    ring = order[start:] + order[:start]
+  cuts, more, at = cuts or {}, more or {}, max(0.0, elapsed)
+  for i, pid in enumerate(ring):
+    length = cuts.get(pid, turn + more.get(pid, 0))
+    if at < length:
+      return {"pid": pid, "left": round(length - at, 1), "turn": turn, "n": i + 1, "of": len(ring), "used": round(at, 1),
+              "next": ring[i + 1] if i + 1 < len(ring) else None, "more": pid not in more,
+              "prompt": HOT_PROMPTS[(day * 3 + i) % len(HOT_PROMPTS)]}
+    at -= length
+  return {"open": True}
 
 
-def superlatives(game):
+def superlatives(game, st=stories.CAMP):
   """Up to 4 end-of-game awards, only from what happened: [{"icon", "title", "pid", "why"}]."""
   roles = game.get("roles") or {}
   alive = game.get("alive") or {}
@@ -261,23 +301,23 @@ def superlatives(game):
     best = mafia[0]
     n = got.get(best, 0)
     if n == 0:
-      awards.append({"icon": "🎭", "title": "Smoothest liar", "pid": best, "why": "Mafia, and never got a single vote."})
+      awards.append({"icon": "🎭", "title": "Smoothest liar", "pid": best, "why": st["award_liar0"]})
     elif alive.get(best):
-      awards.append({"icon": "🎭", "title": "Smoothest liar", "pid": best, "why": "Mafia, and still at camp at the end."})
+      awards.append({"icon": "🎭", "title": "Smoothest liar", "pid": best, "why": st["award_liar"]})
   if at_mafia:
     best = sorted(at_mafia, key=lambda pid: (-at_mafia[pid], pid))[0]
     k = at_mafia[best]
     awards.append({"icon": "🔍", "title": "Sharpest eye", "pid": best,
-                   "why": "Voted for the Mafia %s." % ("once" if k == 1 else "%d times" % k)})
+                   "why": st["award_eye"] % ("once" if k == 1 else "%d times" % k)})
   saves = game.get("saves") or {}
   for pid, k in sorted(saves.items()):
     if k:
       awards.append({"icon": "🩹", "title": "Hero of the night", "pid": pid,
-                     "why": "Saved %s from the Mafia." % ("a camper" if k == 1 else "%d campers" % k)})
+                     "why": st["award_hero"] % ("a " + st["person"] if k == 1 else "%d %s" % (k, st["people"]))})
       break
   found = [pid for pid, cs in (game.get("checks") or {}).items() if any(c.get("mafia") for c in cs)]
   if found:
-    awards.append({"icon": "🔦", "title": "Bloodhound", "pid": sorted(found)[0], "why": "The Ranger's flashlight found the Mafia."})
+    awards.append({"icon": "🔦", "title": "Bloodhound", "pid": sorted(found)[0], "why": st["award_hound"]})
   innocent = [pid for pid in got if roles.get(pid) not in ("mafia", None) and got[pid] >= 2]
   if innocent:
     best = sorted(innocent, key=lambda pid: (-got[pid], pid))[0]
@@ -323,9 +363,58 @@ def _names(room):
   return {p["pid"]: p["name"] for p in app_tables.players.search(room=room)}
 
 
-def _role_word(role):
-  return {"mafia": "the Mafia", "nurse": "the Camp Nurse", "ranger": "the Ranger", "prankster": "the Prankster",
-          "camper": "a Camper"}.get(role, "a mystery")
+def best_moment(game):
+  """The accusation worth remembering, from the votes alone: {"day", "by", "at", "right"} or None."""
+  roles = game.get("roles") or {}
+  log = game.get("vote_log") or []
+  for right in (True, False):
+    for d in log:
+      out, votes = d.get("out"), d.get("votes") or {}
+      if out and (roles.get(out) == "mafia") == right:
+        by = sorted(v for v, t in votes.items() if t == out and (roles.get(v) == "mafia") != right)
+        if by:
+          return {"day": d.get("day"), "by": by[0], "at": out, "right": right}
+  return None
+
+
+def pick_twist(game, rng=random):
+  """The twist most of the ones who are out asked for (a tie is settled at random), or None."""
+  votes = [t for pid, t in (game.get("twist_votes") or {}).items() if t in TWISTS and not game["alive"].get(pid)]
+  if not votes:
+    return None
+  top = max(votes.count(t) for t in votes)
+  return rng.choice(sorted({t for t in votes if votes.count(t) == top}))
+
+
+def candidates(room, now=None):
+  """Who gets a role in the next round: here, not sitting out, and not the room's shared screen."""
+  now = now or _now()
+  x = extras(room)
+  sit = x.get("sit") or []
+  return [p for p in _players(room) if not _away(p, now) and p["pid"] not in sit and kind_of(x, p["pid"]) != "screen"]
+
+
+def deal(room, rng=random, want=None):
+  """A new round: fresh roles for everybody who plays. want = {pid: role} only in the practice round."""
+  playing = candidates(room)
+  if len(playing) < MIN_PLAYERS:
+    raise ApiError("You need at least %d people to start (6 to 10 is best)." % MIN_PLAYERS, "too_few")
+  settings = room["settings"] or DEFAULT_SETTINGS
+  st = stories.of(settings)
+  game = _new_game()
+  roles = deal_roles([p["pid"] for p in playing], settings.get("prankster", False), rng)
+  for pid, role in (want or {}).items():
+    other = next((q for q, r in roles.items() if r == role), None)
+    if other and pid in roles:
+      roles[pid], roles[other] = roles[other], roles[pid]
+  game["roles"] = roles
+  game["alive"] = {pid: True for pid in roles}
+  game["mafia_total"] = m = sum(1 for r in roles.values() if r == "mafia")
+  game["spectators"] = [p["pid"] for p in _players(room) if p["pid"] not in roles]
+  _event(game, 0, "start", st["start"] % len(playing) if m == 1 else st["start_many"] % (len(playing), m))
+  room["game"] = game
+  room["day"] = 0
+  _set_phase(room, "roles", FIXED["roles"])
 
 
 def _advance(room, rng=random):
@@ -334,21 +423,62 @@ def _advance(room, rng=random):
   phase = room["phase"]
   day = room["day"] or 0
   names = _names(room)
-  reveal = (room["settings"] or DEFAULT_SETTINGS).get("reveal_roles", True)
+  settings = room["settings"] or DEFAULT_SETTINGS
+  reveal = settings.get("reveal_roles", True)
+  st = stories.of(settings)
+  evening = extras(room).get("evening")
 
-  def finish(kind):
+  def finish(kind, text=None):
     game["winner"] = kind
     try:
-      game["awards"] = superlatives(game)
+      game["awards"] = superlatives(game, st)
     except Exception as e:  # an award must never stop the game from ending
       print("[awards]", repr(e)[:200])
       game["awards"] = []
-    text = {"town": "The Campers caught every last Mafia member. Camp is saved!",
-            "mafia": "The Mafia outnumber the Campers. Camp Moonlake is theirs now.",
-            "prankster": "The Prankster got themselves voted out. That was the plan all along!"}[kind]
+    game["win_text"] = text = text or st["wins"][kind]
     _event(game, day, "over", text)
+    seconds = None
+    if evening:
+      evening["done"] = (evening.get("done") or 0) + 1
+      set_extras(room, evening=evening)
+      if evening["done"] < evening.get("rounds", 1):
+        seconds = AWARDS_S
     room["game"] = game
-    _set_phase(room, "over")
+    _set_phase(room, "over", seconds)
+    nights.game_over(room, game, names)
+
+  if phase == "lobby":   # only an automatic evening has a clock here
+    if len(candidates(room)) < MIN_PLAYERS:
+      set_extras(room, evening=dict(evening or {}, waiting=True))
+      _set_phase(room, "lobby", 60)
+      return
+    set_extras(room, evening=dict(evening or {}, waiting=False))
+    if (evening or {}).get("done"):   # somebody was missing between two rounds: no second practice vote
+      return deal(room, rng)
+    room["game"] = _new_game()
+    _set_phase(room, "warmup", FIXED["warmup"])
+    return
+
+  if phase == "warmup":
+    votes = list((game.get("warm") or {}).values())
+    if len(candidates(room)) < MIN_PLAYERS:
+      _set_phase(room, "lobby", 60)
+      return
+    deal(room, rng)
+    if votes:
+      best = sorted(set(votes), key=lambda x: (-votes.count(x), x))[0]
+      game = room["game"]
+      _event(game, 0, "warmup", "Practice vote: %s packs the best snacks." % names.get(best, "Someone"))
+      room["game"] = game
+    return
+
+  if phase == "over":   # an automatic evening goes on by itself
+    if len(candidates(room)) < MIN_PLAYERS:
+      room["game"] = _new_game()
+      set_extras(room, evening=dict(evening or {}, waiting=True))
+      _set_phase(room, "lobby", 60)
+      return
+    return deal(room, rng)
 
   if phase == "roles":
     room["day"] = 1
@@ -367,19 +497,19 @@ def _advance(room, rng=random):
     game["nurse_last"] = game["night"].get("nurse")
     if victim and not saved:
       game["alive"][victim] = False
-      line = rng.choice(DEATHS)
+      line = rng.choice(st["outs"])
       role = game["roles"].get(victim)
-      text = "%s %s." % (names.get(victim, "Someone"), line) + (" They were %s." % _role_word(role) if reveal else "")
+      text = "%s %s." % (names.get(victim, "Someone"), line) + (" They were %s." % st["roles"].get(role, "a mystery") if reveal else "")
       game["result"] = {"kind": "dawn", "pid": victim, "role": role if reveal else None, "text": text}
     elif saved:
-      game["result"] = {"kind": "dawn", "pid": None, "saved": True, "text": rng.choice(SAVES)}
+      game["result"] = {"kind": "dawn", "pid": None, "saved": True, "text": rng.choice(st["saves"])}
       for pid, role in game["roles"].items():
         if role == "nurse":
           saves = game.get("saves") or {}
           saves[pid] = saves.get(pid, 0) + 1
           game["saves"] = saves
     else:
-      game["result"] = {"kind": "dawn", "pid": None, "text": rng.choice(QUIET)}
+      game["result"] = {"kind": "dawn", "pid": None, "text": rng.choice(st["quiet"])}
     _event(game, day, "dawn", game["result"]["text"])
     game["night"] = {}
     room["game"] = game
@@ -391,8 +521,20 @@ def _advance(room, rng=random):
     if w:
       return finish(w)
     game["ready"] = []
+    game["hands"] = []
+    game["twist"] = pick_twist(game, rng)
+    game["twist_votes"] = {}
+    order = [p["pid"] for p in sorted(_players(room), key=lambda r: r["seat"] or 0)
+             if game["alive"].get(p["pid"]) and not _away(p, _now())]
+    start = (max(1, day) - 1) % max(1, len(order))
+    game["hot"] = {"ring": order[start:] + order[:start], "cuts": {}, "more": {}}
     room["game"] = game
-    _set_phase(room, "day", _phase_seconds(room, "day"))
+    seconds = _phase_seconds(room, "day")
+    if game["twist"] == "quick":
+      seconds = int(seconds * 0.7)
+    elif game["twist"] == "long":
+      seconds += 30
+    _set_phase(room, "day", seconds)
     return
 
   if phase == "day":
@@ -419,13 +561,13 @@ def _advance(room, rng=random):
     if out:
       game["alive"][out] = False
       role = game["roles"].get(out)
-      text = "The camp has spoken: %s %s." % (names.get(out, "Someone"), rng.choice(EXILES))
+      text = "%s: %s %s." % (st["spoken"], names.get(out, "Someone"), rng.choice(st["exiles"]))
       if reveal or role == "prankster":
-        text += " They were %s." % _role_word(role)
+        text += " They were %s." % st["roles"].get(role, "a mystery")
       game["result"] = {"kind": "verdict", "pid": out, "role": role if (reveal or role == "prankster") else None,
                         "text": text, "tally": tally}
     else:
-      why = "It's a tie" if tally and any(t != "skip" for t in tally) else "The camp couldn't decide"
+      why = "It's a tie" if tally and any(t != "skip" for t in tally) else st["undecided"]
       game["result"] = {"kind": "verdict", "pid": None, "text": "%s, so nobody is sent home today." % why, "tally": tally}
     if bets:
       game["result"]["seers"] = right
@@ -442,6 +584,8 @@ def _advance(room, rng=random):
     w = winner(game)
     if w:
       return finish(w)
+    if evening and day >= EVENING_DAYS:   # the timetable has to hold, also when nobody dares to vote
+      return finish("mafia", st["lasted"])
     room["day"] = day + 1
     game["night"] = {}
     game["votes"] = {}
@@ -467,13 +611,17 @@ def _view(room, me):
   now = _now()
   game = room["game"] or _new_game()
   phase = room["phase"]
-  in_game = phase != "lobby"
+  in_game = phase not in ("lobby", "warmup")
+  settings = room["settings"] or DEFAULT_SETTINGS
+  x = extras(room)
+  screen = kind_of(x, me["pid"]) == "screen"   # the room's laptop shows what everybody may see, never a role
   roles = game.get("roles") or {}
   alive = game.get("alive") or {}
   my_pid = me["pid"]
   my_role = roles.get(my_pid) if in_game else None
-  i_am_ghost = in_game and phase != "over" and not alive.get(my_pid)
-  reveal = (room["settings"] or DEFAULT_SETTINGS).get("reveal_roles", True)
+  i_am_ghost = in_game and phase != "over" and not alive.get(my_pid) and not screen
+  reveal = settings.get("reveal_roles", True)
+  hidden_vote = phase == "vote" and game.get("twist") == "secret"
   players = []
   for p in sorted(_players(room), key=lambda r: r["seat"] or 0):
     pid = p["pid"]
@@ -492,11 +640,17 @@ def _view(room, me):
       "alive": bool(alive.get(pid)) if in_game and pid in roles else (not in_game),
       "role": role,
       "ready": pid in (game.get("ready") or []) if phase == "day" else False,
-      "vote": (game.get("votes") or {}).get(pid) if phase in ("vote", "verdict") else None,
+      "vote": (game.get("votes") or {}).get(pid) if phase in ("vote", "verdict") and (not hidden_vote or pid == my_pid) else None,
+      "voted": pid in (game.get("votes") or {}) if phase == "vote" else pid in (game.get("warm") or {}),
+      "kind": kind_of(x, pid), "bot": is_bot(p), "sit": pid in (x.get("sit") or []),
     })
+    if kind_of(x, pid) == "screen":   # it stands for the whole room: on air by day, dark at night, never a ghost
+      players[-1]["alive"] = True
   ends = _aware(room["phase_ends"])
   my = {"role": my_role, "alive": bool(alive.get(my_pid)) if in_game else True, "ghost": i_am_ghost,
-        "spectator": in_game and my_pid not in roles}
+        "spectator": in_game and my_pid not in roles and not screen, "kind": kind_of(x, my_pid), "sit": my_pid in (x.get("sit") or [])}
+  if screen:
+    my["alive"] = True
   night = game.get("night") or {}
   if phase == "night" and my_role and alive.get(my_pid):
     if my_role == "mafia":
@@ -516,15 +670,36 @@ def _view(room, me):
     my["vote"] = (game.get("votes") or {}).get(my_pid)
   if i_am_ghost and my_pid in roles and phase in ("day", "vote", "verdict"):
     my["bet"] = (game.get("bets") or {}).get(my_pid)
+  if i_am_ghost and settings.get("twists", True):
+    my["twist"] = (game.get("twist_votes") or {}).get(my_pid)
+    my["twists"] = {t: sum(1 for v in (game.get("twist_votes") or {}).values() if v == t) for t in TWISTS}
+  if phase == "warmup":
+    my["warm"] = (game.get("warm") or {}).get(my_pid)
   hot = None
-  settings = room["settings"] or DEFAULT_SETTINGS
   if phase == "day" and settings.get("hot_seat", True):
-    order = [x["pid"] for x in players if x["playing"] and x["alive"] and not x["away"]]
+    order = [q["pid"] for q in players if q["playing"] and q["alive"] and not q["away"]]
+    seat = game.get("hot") or {}
     started = _aware(room["phase_started"])
     hot = hot_seat(order, room["day"] or 1, settings.get("day_seconds", 120),
-                   (now - started).total_seconds() if started else 0.0)
-  extra = {}
+                   (now - started).total_seconds() if started else 0.0, seat.get("cuts"), seat.get("more"), seat.get("ring"))
+  extra = {"variant": stories.variant(settings), "practice": bool(x.get("practice")), "team": bool(x.get("team"))}
+  if phase in ("day", "vote"):
+    extra["twist"] = game.get("twist")
+    extra["hands"] = [pid for pid in (game.get("hands") or []) if alive.get(pid)]
+  if x.get("practice"):
+    extra["chat"] = (game.get("chat") or [])[-8:]
+    extra["coach"] = bots.coach(phase, my_role, my["alive"], settings)
+  evening = x.get("evening")
+  if evening:
+    done, rounds = evening.get("done") or 0, evening.get("rounds") or 1
+    extra["evening"] = {"rounds": rounds, "round": min(rounds, done if phase == "over" else done + 1), "waiting": bool(evening.get("waiting")),
+                        "camp": evening.get("camp_name") or "", "event": bool(evening.get("event")), "last": done >= rounds and phase == "over"}
+  extra["narr"] = _narration(room, game, phase, settings, extra.get("evening"), hot, players)
   if phase == "over":
+    ok = game.get("reel_ok") or {}
+    asked = [q["pid"] for q in players if q["playing"] and not q["away"] and not q["bot"]]
+    extra["reel"] = {"asked": len(asked), "yes": sum(1 for pid in asked if ok.get(pid)), "no": any(v is False for v in ok.values()),
+                     "mine": ok.get(my_pid), "ready": bool(asked) and all(ok.get(pid) for pid in asked) and not any(v is False for v in ok.values())}
     extra["awards"] = game.get("awards") or []
     extra["oracle"] = [{"pid": pid, "right": o.get("right", 0), "tries": o.get("tries", 0)}
                        for pid, o in sorted((game.get("oracle") or {}).items(), key=lambda kv: -kv[1].get("right", 0))]
@@ -534,18 +709,45 @@ def _view(room, me):
   return {
     "code": room["code"], "phase": phase, "day": room["day"] or 0, "version": room["version"] or 0,
     "remaining": max(0.0, (ends - now).total_seconds()) if ends else None,
-    "settings": room["settings"] or DEFAULT_SETTINGS, "host": room["host"], "me": my_pid, "my": my,
+    "settings": {k: v for k, v in dict(DEFAULT_SETTINGS, **settings).items() if k != "_x"}, "host": room["host"], "me": my_pid, "my": my,
     "players": players, "result": game.get("result") if phase in ("dawn", "day", "vote", "verdict", "over") else None,
     "events": (game.get("events") or [])[-30:], "winner": game.get("winner"), "counts": counts,
     "min_players": MIN_PLAYERS, "max_players": MAX_PLAYERS, "hot": hot, **extra,
   }
 
 
+def _narration(room, game, phase, settings, evening, hot, players):
+  """What the narrator says now: {"id", "text"}. Only things everybody may know."""
+  st = stories.of(settings)
+  result = game.get("result") or {}
+  started = _aware(room["phase_started"])
+  key = "%s|%s|%d" % (phase, room["day"] or 0, int(started.timestamp()) if started else 0)
+  if hot and hot.get("pid"):
+    name = next((p["name"] for p in players if p["pid"] == hot["pid"]), "Next")
+    kind = "Start with something nice. " if game.get("twist") == "kind" else ""
+    return {"id": key + "|" + str(hot["n"]), "text": "%s, it's your turn if you like. %s%s" % (name, kind, hot["prompt"]), "say": "%s, your turn." % name}
+  if hot and hot.get("open"):
+    return {"id": key + "|open", "text": "Everyone had a turn. Now it's open talk."}
+  text = stories.narrate(st, phase, {
+    "day": room["day"], "evening": bool(evening), "waiting": (evening or {}).get("waiting"), "round": (evening or {}).get("round"),
+    "more": bool(evening) and not evening.get("last"), "news": result.get("text"),
+    "win": game.get("win_text")})
+  return {"id": key, "text": text} if text else None
+
+
 # ------------------------------------------------------------------------------------------------ actions
+
+_rng = random.SystemRandom()   # codes and links must not be predictable
+
+
+def new_key(n):
+  """A long random name for links and robots."""
+  return "".join(_rng.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(n))
+
 
 def _new_code():
   for _ in range(50):
-    code = "".join(random.choice(CODE_LETTERS) for _ in range(4))
+    code = "".join(_rng.choice(CODE_LETTERS) for _ in range(CODE_LEN))
     if app_tables.rooms.get(code=code) is None:
       return code
   raise ApiError("Couldn't find a free camp code. Please try again.")
@@ -561,6 +763,7 @@ def _cleanup():
       for n in app_tables.signals.search(room=room):
         n.delete()
       room.delete()
+  nights.cleanup()
 
 
 def _new_pid(room):
@@ -619,38 +822,81 @@ def a_create(p):
 
 @tables.in_transaction
 def _create(p):
+  room, me = open_room(p)
+  nights.attach(room, p)
+  return _view(room, me)
+
+
+def open_room(p, settings=None):
+  """A new camp with its first person in it. Called inside a transaction."""
   token = _check_token(p.get("token"))
   name = _clean_name(p.get("name"))
   now = _now()
   room = app_tables.rooms.add_row(code=_new_code(), created=now, touched=now, phase="lobby", phase_started=now,
-                                  phase_ends=None, day=0, version=1, settings=dict(DEFAULT_SETTINGS),
+                                  phase_ends=None, day=0, version=1, settings=dict(DEFAULT_SETTINGS, **(settings or {})),
                                   game=_new_game(), host="")
   me = _add_player(room, token, name, now)
+  set_kind(room, me["pid"], p.get("kind"))
   room["host"] = me["pid"]
-  return _view(room, me)
+  return room, me
+
+
+def set_kind(room, pid, kind):
+  kinds = dict(extras(room).get("kinds") or {})
+  if kind in ("phone", "screen"):
+    kinds[pid] = kind
+  elif pid in kinds:
+    kinds.pop(pid)
+  else:
+    return
+  set_extras(room, kinds=kinds)
+
+
+def _full(room, kind):
+  """10 people play; the call itself also carries at most 10 cameras (every browser sends to every other one)."""
+  x = extras(room)
+  kinds = [kind_of(x, p["pid"]) for p in _players(room)]
+  if kind != "screen" and sum(1 for k in kinds if k != "screen") >= MAX_PLAYERS:
+    return True
+  return kind != "phone" and sum(1 for k in kinds if k != "phone") >= MAX_PLAYERS
+
+
+def a_join(p):
+  missed(check=True)
+  return _join(p)
 
 
 @tables.in_transaction
-def a_join(p):
+def _join(p):
+  room = _room(p.get("code"))
+  return _view(room, enter_room(room, p))
+
+
+def enter_room(room, p):
+  """Sit down in a camp (or come back to your seat). Called inside a transaction."""
   token = _check_token(p.get("token"))
   name = _clean_name(p.get("name"))
-  room = _room(p.get("code"))
+  if extras(room).get("practice"):
+    raise ApiError("That is somebody's practice round. Ask them for the code of the real one.", "no_room")
   now = _now()
   _drop_stale_lobby(room, now)
   me = app_tables.players.get(room=room, token=token)
   if me is not None and not me["left"]:
     me.update(name=_unique_name(room, name, me["pid"]), last_seen=now)  # coming back (reload): same seat, same role
+    if me["pid"] not in ((room["game"] or {}).get("roles") or {}):   # a player keeps their kind until the round is over
+      set_kind(room, me["pid"], p.get("kind"))
   else:
-    if len(_players(room)) >= MAX_PLAYERS:
-      raise ApiError("This camp is full (%d campers). Ask the host to start a second camp." % MAX_PLAYERS, "full")
+    if _full(room, p.get("kind")):
+      raise ApiError("This camp is full (%d people). Ask the host to start a second camp." % MAX_PLAYERS, "full")
     me = _add_player(room, token, name, now)
-    if room["phase"] != "lobby":
+    set_kind(room, me["pid"], p.get("kind"))
+    if room["phase"] not in ("lobby", "warmup"):
       game = room["game"]
       game["spectators"] = (game.get("spectators") or []) + [me["pid"]]
       room["game"] = game
   _fix_host(room, now)
   _bump(room)
-  return _view(room, me)
+  return me
 
 
 def a_state(p):
@@ -674,6 +920,10 @@ def _state(p):
     me.update(peer_id=peer_id, media=media, last_seen=now)
   ends = _aware(room["phase_ends"])
   code = room["code"]
+  if extras(room).get("practice") and (ends is None or now < ends):
+    bots.play(code)
+    room = app_tables.rooms.get(code=code)
+    return _view(room, me)
   if ends is not None and now >= ends:
     _tick(code)
   elif room["phase"] == "lobby" and random.random() < 0.15:
@@ -753,6 +1003,8 @@ def a_settings(p, room, me):
   _require_host(room, me)
   if room["phase"] != "lobby":
     raise ApiError("Settings can only change before the game starts.")
+  if (extras(room).get("evening") or {}).get("event"):
+    raise ApiError("The organiser chose the settings for this evening.")
   s = dict(room["settings"] or DEFAULT_SETTINGS)
   for k, allowed in ALLOWED.items():
     if k in p:
@@ -763,6 +1015,12 @@ def a_settings(p, room, me):
   for k in BOOL_SETTINGS:
     if k in p:
       s[k] = bool(p[k])
+  if "theme" in p:
+    if p["theme"] not in stories.THEMES:
+      raise ApiError("That kind of night isn't one of the choices.")
+    if p["theme"] in PAID_THEMES and not nights.pro(room, p):
+      raise ApiError("This night is part of the Night pack.", "locked")
+    s = dict(s, theme=p["theme"], _x=extras(room))
   room["settings"] = s
   _bump(room)
 
@@ -772,37 +1030,49 @@ def a_start(p, room, me):
   _require_host(room, me)
   if room["phase"] != "lobby":
     raise ApiError("The game has already started.")
-  now = _now()
-  _drop_stale_lobby(room, now)
-  playing = [x for x in _players(room) if not _away(x, now)]
-  if len(playing) < MIN_PLAYERS:
-    raise ApiError("You need at least %d campers to start (6 to 10 is best)." % MIN_PLAYERS, "too_few")
-  game = _new_game()
-  game["roles"] = deal_roles([x["pid"] for x in playing], (room["settings"] or {}).get("prankster", False))
-  game["alive"] = {pid: True for pid in game["roles"]}
-  game["mafia_total"] = sum(1 for r in game["roles"].values() if r == "mafia")
-  game["spectators"] = [x["pid"] for x in _players(room) if x["pid"] not in game["roles"]]
-  m = game["mafia_total"]
-  _event(game, 0, "start", "%d campers arrived at Camp Moonlake. %s secretly the Mafia."
-         % (len(playing), "One of them is" if m == 1 else "%d of them are" % m))
-  room["game"] = game
-  room["day"] = 0
-  _set_phase(room, "roles", FIXED["roles"])
+  _drop_stale_lobby(room, _now())
+  deal(room)
+
+
+@_mutation
+def a_rematch(p, room, me):
+  """The same people, new roles, without going back to the campfire first."""
+  _require_host(room, me)
+  if room["phase"] != "over":
+    raise ApiError("Finish this game first.")
+  deal(room)
+
+
+@_mutation
+def a_sit(p, room, me):
+  """Sit out, or come back in. Nobody has to say why, and nobody is asked."""
+  x = extras(room)
+  on, pid = bool(p.get("on", True)), me["pid"]
+  set_extras(room, sit=[s for s in (x.get("sit") or []) if s != pid] + ([pid] if on else []))
+  game = room["game"] or _new_game()
+  if on and room["phase"] not in ("lobby", "warmup", "over") and game["alive"].get(pid):
+    game["alive"][pid] = False
+    game["votes"] = {k: v for k, v in (game.get("votes") or {}).items() if k != pid and v != pid}
+    _event(game, room["day"] or 0, "left", "%s is taking a break and watches the rest of this round." % me["name"])
+    room["game"] = game
+  _bump(room)
 
 
 @_mutation
 def a_act(p, room, me):
   """Night jobs: the Mafia pick a target, the Nurse protects, the Ranger investigates."""
+  do_act(room, me["pid"], p.get("target") or None)
+
+
+def do_act(room, pid, target):
   if room["phase"] != "night":
     raise ApiError("You can only do that at night.")
   game = room["game"]
-  pid = me["pid"]
   role = game["roles"].get(pid)
   if not game["alive"].get(pid) or role not in ("mafia", "nurse", "ranger"):
     raise ApiError("You have no job tonight. Sleep tight!")
-  target = p.get("target") or None
   if target is not None and not game["alive"].get(target):
-    raise ApiError("Pick someone who is still at camp.")
+    raise ApiError("Pick someone who is still in the game.")
   if role == "mafia":
     if target and game["roles"].get(target) == "mafia":
       raise ApiError("That's one of your own!")
@@ -828,7 +1098,7 @@ def a_ready(p, room, me):
   game = room["game"]
   pid = me["pid"]
   if not game["alive"].get(pid):
-    raise ApiError("Ghosts don't get a say. Boo.")
+    raise ApiError("You are out of this round, so you can only watch and bet.")
   ready = [x for x in (game.get("ready") or []) if x != pid]
   if p.get("ready", True):
     ready.append(pid)
@@ -844,18 +1114,20 @@ def a_ready(p, room, me):
 
 @_mutation
 def a_vote(p, room, me):
+  do_vote(room, me["pid"], p.get("target"))
+
+
+def do_vote(room, pid, target):
   if room["phase"] != "vote":
     raise ApiError("It isn't time to vote.")
   game = room["game"]
-  pid = me["pid"]
   if not game["alive"].get(pid):
-    raise ApiError("Ghosts don't get a vote. Boo.")
-  target = p.get("target")
-  if target != "skip":
+    raise ApiError("You are out of this round, so you can only watch and bet.")
+  if target != "skip" and target is not None:
     if target == pid:
       raise ApiError("You can't vote for yourself.")
     if not game["alive"].get(target):
-      raise ApiError("Pick someone who is still at camp.")
+      raise ApiError("Pick someone who is still in the game.")
   votes = game.get("votes") or {}
   if target is None:
     votes.pop(pid, None)
@@ -874,14 +1146,14 @@ def a_vote(p, room, me):
 def a_bet(p, room, me):
   """Ghost bets: a camper who is out guesses who the living will send home today ('skip' = nobody)."""
   if room["phase"] not in ("day", "vote"):
-    raise ApiError("Ghost bets are open during the day and the vote.")
+    raise ApiError("Bets are open during the day and the vote.")
   game = room["game"]
   pid = me["pid"]
   if pid not in (game.get("roles") or {}) or game["alive"].get(pid):
-    raise ApiError("Only ghosts can bet. You're still very much alive!")
+    raise ApiError("Bets are for the ones who are out. You're still in!")
   target = p.get("target")
   if target not in (None, "skip") and not game["alive"].get(target):
-    raise ApiError("Pick someone who is still at camp.")
+    raise ApiError("Pick someone who is still in the game.")
   bets = game.get("bets") or {}
   if target is None:
     bets.pop(pid, None)
@@ -892,10 +1164,122 @@ def a_bet(p, room, me):
   _bump(room)
 
 
+def _hot_now(room):
+  """The hot seat this second, for the two buttons of the person in it."""
+  game, settings = room["game"], room["settings"] or DEFAULT_SETTINGS
+  if room["phase"] != "day" or not settings.get("hot_seat", True):
+    return None
+  now, seat = _now(), game.get("hot") or {}
+  order = [q["pid"] for q in sorted(_players(room), key=lambda r: r["seat"] or 0) if game["alive"].get(q["pid"]) and not _away(q, now)]
+  return hot_seat(order, room["day"] or 1, settings.get("day_seconds", 120), (now - _aware(room["phase_started"])).total_seconds(),
+                  seat.get("cuts"), seat.get("more"), seat.get("ring") or order)
+
+
+@_mutation
+def a_turn(p, room, me):
+  """The person in the hot seat passes (no reason, no trace in the story) or takes ten seconds more, once."""
+  hot = _hot_now(room)
+  if not hot or hot.get("pid") != me["pid"]:
+    raise ApiError("It's somebody else's turn now.")
+  game = room["game"]
+  seat = dict(game.get("hot") or {"ring": None})
+  if p.get("do") == "more":
+    if not hot["more"]:
+      raise ApiError("You already took a little more time.")
+    seat["more"] = dict(seat.get("more") or {}, **{me["pid"]: 10})
+    room["phase_ends"] = _aware(room["phase_ends"]) + dt.timedelta(seconds=10)   # nobody else loses time for it
+  else:
+    seat["cuts"] = dict(seat.get("cuts") or {}, **{me["pid"]: max(0.1, hot["used"])})
+  game["hot"] = seat
+  room["game"] = game
+  _bump(room)
+
+
+@_mutation
+def a_hand(p, room, me):
+  """Raise a hand in open talk, so nobody has to shout over the others."""
+  game, pid = room["game"], me["pid"]
+  if room["phase"] != "day" or not game["alive"].get(pid):
+    raise ApiError("Hands are for the day talk.")
+  game["hands"] = [h for h in (game.get("hands") or []) if h != pid] + ([pid] if p.get("up", True) else [])
+  room["game"] = game
+  _bump(room)
+
+
+@_mutation
+def a_twist(p, room, me):
+  """The ones who are out vote on a small twist for the next day."""
+  game, pid, choice = room["game"], me["pid"], p.get("twist")
+  if room["phase"] in ("lobby", "warmup", "over") or game["alive"].get(pid) or kind_of(extras(room), pid) == "screen":
+    raise ApiError("Twists are for the ones who are out.")
+  if not (room["settings"] or {}).get("twists", True):
+    raise ApiError("The host switched twists off for this game.")
+  if choice is not None and choice not in TWISTS:
+    raise ApiError("That twist isn't one of the choices.")
+  votes = {k: v for k, v in (game.get("twist_votes") or {}).items() if k != pid}
+  if choice:
+    votes[pid] = choice
+  game["twist_votes"] = votes
+  room["game"] = game
+  _bump(room)
+
+
+@_mutation
+def a_warm(p, room, me):
+  """The practice vote at the start of an automatic evening. Counts for nothing."""
+  if room["phase"] != "warmup":
+    raise ApiError("The practice vote is over.")
+  game, target = room["game"], p.get("target")
+  if target is not None and target not in {q["pid"] for q in _players(room)}:
+    raise ApiError("That person isn't here any more.")
+  votes = {k: v for k, v in (game.get("warm") or {}).items() if k != me["pid"]}
+  if target:
+    votes[me["pid"]] = target
+  game["warm"] = votes
+  room["game"] = game
+  if all(q["pid"] in votes for q in candidates(room)):
+    _hurry(room)
+  _bump(room)
+
+
+@_mutation
+def a_reel_ok(p, room, me):
+  """May the picture story of this game be saved with my name in it? Everybody still here has to say yes."""
+  game = room["game"]
+  if room["phase"] != "over" or me["pid"] not in (game.get("roles") or {}):
+    raise ApiError("That question comes after a game you played in.")
+  ok = dict(game.get("reel_ok") or {})
+  if p.get("ok") is None:
+    ok.pop(me["pid"], None)
+  else:
+    ok[me["pid"]] = bool(p["ok"])
+  game["reel_ok"] = ok
+  room["game"] = game
+  _bump(room)
+
+
+def a_reel(p):
+  """What the picture story shows. Only once everybody still here has agreed; people who left stay nameless."""
+  room = _room(p.get("code"))
+  v = _view(room, _me(room, _check_token(p.get("token"))))
+  if room["phase"] != "over" or not v["reel"]["ready"]:
+    raise ApiError("Not everybody has said yes, so nothing can be saved.", "consent")
+  game, st = room["game"], stories.of(room["settings"])
+  ok = game.get("reel_ok") or {}
+  names = {q["pid"]: (q["name"] if ok.get(q["pid"]) or q["bot"] else "Someone") for q in v["players"]}
+  m = best_moment(game)
+  if m:
+    m = dict(m, by=names.get(m["by"], "Someone"), at=names.get(m["at"], "Someone"), at_pid=m["at"], role=st["roles"].get(game["roles"].get(m["at"]), ""))
+  return {"variant": v["variant"], "winner": game.get("winner"), "win": game.get("win_text") or "", "moment": m,
+          "people": [{"pid": pid, "name": names.get(pid, "Someone"), "role": role, "alive": bool(game["alive"].get(pid))}
+                     for pid, role in game["roles"].items()],
+          "awards": [{"icon": a["icon"], "title": a["title"], "name": names.get(a["pid"], "Someone"), "why": a["why"]} for a in game.get("awards") or []][:2]}
+
+
 @_mutation
 def a_skip(p, room, me):
   _require_host(room, me)
-  if room["phase"] in ("lobby", "over"):
+  if room["phase"] in ("lobby", "over") and not (extras(room).get("evening") and room["phase_ends"]):
     raise ApiError("There's nothing to skip.")
   _advance(room)
 
@@ -911,6 +1295,7 @@ def a_again(p, room, me):
       x.delete()
   room["game"] = _new_game()
   room["day"] = 0
+  set_extras(room, evening=None)
   _set_phase(room, "lobby")
 
 
@@ -1009,19 +1394,27 @@ def a_ice(p):
     return {"iceServers": STUN_ONLY, "relay": False}
 
 
+from . import nights  # noqa: E402  (these two use this module, so they come last)
+from . import bots  # noqa: E402
+
 ACTIONS = {"create": a_create, "join": a_join, "state": a_state, "leave": a_leave, "settings": a_settings,
            "start": a_start, "act": a_act, "ready": a_ready, "vote": a_vote, "skip": a_skip, "again": a_again,
-           "kick": a_kick, "bet": a_bet, "ice": a_ice, "signal": a_signal, "inbox": a_inbox}
+           "kick": a_kick, "bet": a_bet, "ice": a_ice, "signal": a_signal, "inbox": a_inbox, "rematch": a_rematch,
+           "sit": a_sit, "turn": a_turn, "hand": a_hand, "twist": a_twist, "warm": a_warm, "reel_ok": a_reel_ok, "reel": a_reel}
 
 
 @anvil.server.callable
 def mc_api(action, payload_json="{}"):
   try:
     payload = json.loads(payload_json or "{}")
-    if not isinstance(payload, dict) or action not in ACTIONS:
+    # (looked up at call time: whichever of the three modules Anvil loads first, the other two are complete by now)
+    run = ACTIONS.get(action) or bots.ACTIONS.get(action) or nights.ACTIONS.get(action)
+    if not isinstance(payload, dict) or run is None:
       raise ApiError("Unknown request.")
-    return json.dumps({"ok": True, "data": ACTIONS[action](payload)})
+    return json.dumps({"ok": True, "data": run(payload)})
   except ApiError as e:
+    if e.code in ("no_room", "no_link", "no_pass"):
+      missed()
     return json.dumps({"ok": False, "error": str(e), "code": e.code})
   except (ValueError, TypeError):
     return json.dumps({"ok": False, "error": "That request didn't make sense. Please try again.", "code": "bad_input"})

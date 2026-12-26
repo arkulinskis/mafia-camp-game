@@ -20,13 +20,14 @@ class GhostBet(GhostBetTemplate):
         self.box.visible = on
         if not on:
             return
+        self.dom_nodes["head"].textContent = "%s Who is next?" % mc.words(v)["gi"]
         self._bet = my.get("bet")
         if self._bet == "skip":
             self.line.text = "Your bet: nobody goes home today. Tap a tile to change it."
         elif self._bet:
             self.line.text = "Your bet: %s goes home today. Tap another tile to change it." % mc.name_of(v, self._bet)
         else:
-            self.line.text = "You can't talk to the living, but you can call it: tap a tile to bet who goes home today."
+            self.line.text = "You can't talk to the players, but you can call it: tap a tile to bet who has to go today."
         nobody = self._bet == "skip"
         self.nobody_button.text = "✓ Betting on nobody" if nobody else "🤷 Bet: nobody goes home"
         self.nobody_button.role = ["btn", "on"] if nobody else ["btn"]

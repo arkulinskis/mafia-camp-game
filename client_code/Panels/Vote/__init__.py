@@ -13,12 +13,14 @@ class Vote(VoteTemplate):
 
     def update(self, v):
         my = v.get("my") or {}
-        living = bool(my.get("alive")) and not my.get("ghost")
+        living = bool(my.get("alive")) and not my.get("ghost") and bool(my.get("role"))
         alive = [p for p in mc.players(v) if p.get("alive") and p.get("playing")]
-        voted = len([p for p in alive if p.get("vote")])
+        voted = len([p for p in alive if p.get("voted")])
         self._vote = my.get("vote")
         self.sub.text = ("Tap a tile to vote. Change your mind any time before the bell. Most votes is sent home; a tie "
-                         "sends nobody." if living else "The living are voting.")
+                         "sends nobody." if living else "The players are voting.")
+        if v.get("twist") == "secret":
+            self.sub.text += " Today's twist: the vote is secret until the verdict."
         self.vote_row.visible = living
         skipping = self._vote == "skip"
         self.skip_button.text = "✓ Skipping" if skipping else "🤷 Skip vote"
