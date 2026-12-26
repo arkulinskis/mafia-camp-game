@@ -588,10 +588,10 @@ button.mcn-row-n, a.mcn-row-n { font: 700 16px var(--font-body); }
 .mcn-page h1 { font-size: clamp(32px, 6vw, 48px); } .mcn-page .lead, .mcn-page .anvil-role-lead { font-size: 18px; line-height: 1.55; color: var(--muted); max-width: 40em; margin-bottom: 0 !important; }
 .mcn-page.mcn-narrow { max-width: 660px; } .mcn-event .mcn-narrow { max-width: 660px; }
 .mcn-plan-head, .mcn-ev-head { display: grid; gap: 14px; align-content: end; min-height: 200px; padding-top: clamp(180px, 46vw, 220px); position: relative; }
-.mcn-plan-head::before, .mcn-ev-head::before { content: ''; position: absolute; inset: 0 -16px auto; height: clamp(170px, 44vw, 210px); background: var(--mcn-scene, none) center bottom / cover no-repeat; }
+.mcn-plan-head::before, .mcn-ev-head::before { content: ''; position: absolute; inset: 0 -16px auto; height: clamp(170px, 44vw, 210px); background: var(--mcn-scene, none) center 45% / cover no-repeat; }
 @media (min-width: 900px) {
   .mcn-plan-head, .mcn-ev-head { padding: 0 52% 0 0; min-height: 330px; align-content: center; }
-  .mcn-plan-head::before, .mcn-ev-head::before { inset: 0 0 0 50%; height: auto; border-radius: 26px; }
+  .mcn-plan-head::before, .mcn-ev-head::before { inset: 0 0 0 50%; height: auto; background-position: center bottom; border-radius: 26px; }
 }
 .mcn-plan-grid { display: grid; gap: 26px 56px; align-items: start; }
 @media (min-width: 860px) { .mcn-plan-grid { grid-template-columns: 1fr 1fr; } }
