@@ -119,8 +119,8 @@ body { margin: 0; font: 16px/1.5 var(--font-body); -webkit-font-smoothing: antia
 .mc-app::after {  /* the pines along the bottom */
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; z-index: -1; pointer-events: none;
   background: var(--pine);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 110' preserveAspectRatio='none'%3E%3Cpath d='M0 110V70l12-28 12 28 8-40 10 40 14-52 14 52 8-30 10 30 12-44 12 44 9-26 9 26 14-58 14 58 8-34 10 34 12-46 12 46 10-30 9 30 13-50 13 50 9-28 9 28 12-42 12 42 10-36 10 36 14-56 14 56 9-30 9 30 12-40 12 40v40z'/%3E%3C/svg%3E") bottom / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 110' preserveAspectRatio='none'%3E%3Cpath d='M0 110V70l12-28 12 28 8-40 10 40 14-52 14 52 8-30 10 30 12-44 12 44 9-26 9 26 14-58 14 58 8-34 10 34 12-46 12 46 10-30 9 30 13-50 13 50 9-28 9 28 12-42 12 42 10-36 10 36 14-56 14 56 9-30 9 30 12-40 12 40v40z'/%3E%3C/svg%3E") bottom / 100% 100% no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 110' preserveAspectRatio='none'%3E%3Cpath d='M0 110V70l12-28 12 28 8-40 10 40 14-52 14 52 8-30 10 30 12-44 12 44 9-26 9 26 14-58 14 58 8-34 10 34 12-46 12 46 10-30 9 30 13-50 13 50 9-28 9 28 12-42 12 42 10-36 10 36 14-56 14 56 9-30 9 30 12-40 12 40v40z'/%3E%3C/svg%3E") bottom left / 109% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 110' preserveAspectRatio='none'%3E%3Cpath d='M0 110V70l12-28 12 28 8-40 10 40 14-52 14 52 8-30 10 30 12-44 12 44 9-26 9 26 14-58 14 58 8-34 10 34 12-46 12 46 10-30 9 30 13-50 13 50 9-28 9 28 12-42 12 42 10-36 10 36 14-56 14 56 9-30 9 30 12-40 12 40v40z'/%3E%3C/svg%3E") bottom left / 109% 100% no-repeat;
   opacity: .9;
 }
 
@@ -610,6 +610,7 @@ button.mcn-row-n, a.mcn-row-n { font: 700 16px var(--font-body); }
 /* the camp */
 .mc-room::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--mcn-scene, none) center 40% / cover no-repeat; }
 .ui-shell.immersive::after { display: none; }
+.mc-room .panel, .mc-room .story { background: color-mix(in srgb, var(--surface) 95%, transparent); }
 .inv-code span { width: 44px; } .inv-code span[hidden] { display: none; }
 .mcn-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
 .mcn-themes button { appearance: none; background: none; border: 0; border-left: 3px solid var(--line); color: var(--text); padding: 9px 10px; min-height: 44px; display: flex; gap: 8px; align-items: center; text-align: left; font: 600 14px/1.2 var(--font-body); cursor: pointer; }

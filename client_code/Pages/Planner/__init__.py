@@ -32,7 +32,7 @@ class Planner(PlannerTemplate):
 
     @handle("", "show")
     def form_show(self, **event_args):
-        window.MCN.backdrop(anvil.js.get_dom_node(self.root), json.dumps({"theme": "office", "sky": state.sky(), "people": 0}))
+        window.MCN.backdrop(anvil.js.get_dom_node(self.root), json.dumps({"theme": "office", "sky": state.sky(), "people": 6}))
         window.setTimeout(self._ask, 300)
 
     def _ask(self):

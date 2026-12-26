@@ -5,7 +5,7 @@ description: Context, workflow and recipes for Mafia Camp (repo arkulinskis/mafi
 
 # Mafia Camp: working on the app
 
-**What it is:** 3–10 friends join a "camp" by 4-letter code (no accounts), sit in one small-tile video call (320×240, voice on), get secret roles (Mafia, Camp Nurse, Ranger, Camper, optional Prankster) and play day/night cycles: night actions, dawn news, talk, open vote, verdict, until the Campers or the Mafia win. The call follows the rules: at night Campers go dark and the Mafia see/hear only each other; ghosts talk only to ghosts.
+**What it is:** 3–10 friends join a "camp" by 6-letter code (no accounts; camps from before December 2026 have 4), sit in one small-tile video call (320×240, voice on), get secret roles (Mafia, Camp Nurse, Ranger, Camper, optional Prankster) and play day/night cycles: night actions, dawn news, talk, open vote, verdict, until the Campers or the Mafia win. The call follows the rules: at night Campers go dark and the Mafia see/hear only each other; ghosts talk only to ghosts.
 
 **Where it lives:**
 - Repo **github.com/arkulinskis/mafia-camp-game**, branch `master`; Anvil pulls master. This folder **is** the Anvil repo ("git" layout). Live at: **https://mafiacamp.arvifun.com**, published 2026-10-31.

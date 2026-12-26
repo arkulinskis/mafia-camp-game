@@ -19,12 +19,12 @@
           <div class="set-row" role="group" aria-label="What kind of night?"><span class="set-l" aria-hidden="true">What kind of night?</span>
             <anvil-component type="RepeatingPanel" name="theme_chips" prop:item_template="mafia_camp_game.Items.Chip" prop:role='["chips"]'></anvil-component></div>
           <p class="fine" anvil:dom-node="blurb"></p>
-        </div>
-        <div class="mcn-gap">
           <h2>When is that for everybody?</h2>
           <label class="field-wrap"><span class="lbl">Add a colleague's time zone</span><select class="mcn-in" anvil:dom-node="zone" anvil:on-dom:change="self.zone_change"></select></label>
           <anvil-component type="RepeatingPanel" name="zones" prop:item_template="mafia_camp_game.Items.TextRow" prop:role='["mcn-rows"]'></anvil-component>
           <button type="button" class="link" anvil:name="zone_clear" anvil:on-dom:click="self.zone_clear_click">Start the list again</button>
+        </div>
+        <div class="mcn-gap">
           <h2>What happens</h2>
           <anvil-component type="RepeatingPanel" name="agenda" prop:item_template="mafia_camp_game.Items.TextRow" prop:role='["mcn-rows"]'></anvil-component>
           <p class="fine">Times are estimates: a round ends when somebody has won.</p>

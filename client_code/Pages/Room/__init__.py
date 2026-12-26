@@ -78,6 +78,9 @@ class Room(RoomTemplate):
         label = w["phases"].get(phase, label)
         self.dom_nodes["brand"].textContent = w["brand"]
         self.dom_nodes["title"].textContent = "%s: %s" % (w["brand"], "practice" if v.get("practice") else "camp " + (v.get("code") or ""))
+        title = "%s | %s" % ("Practice" if v.get("practice") else "Camp " + (v.get("code") or ""), w["brand"])
+        if window.document.title != title:
+            window.document.title = title
         self.code_btn.visible = not v.get("practice")
         self._scene(v, phase)
         self._narrator(v)

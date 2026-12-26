@@ -980,6 +980,7 @@ def _require_host(room, me):
 
 @_mutation
 def a_leave(p, room, me):
+  pid = me["pid"]   # the row may be gone in a moment
   if room["phase"] == "lobby" or me["pid"] not in (room["game"] or {}).get("roles", {}):
     me.delete()
   else:
@@ -992,7 +993,7 @@ def a_leave(p, room, me):
   remaining = _players(room)
   if remaining:
     _fix_host(room, _now())
-    if room["host"] == me["pid"]:
+    if room["host"] == pid:
       room["host"] = remaining[0]["pid"]
   _bump(room)
   return "left"

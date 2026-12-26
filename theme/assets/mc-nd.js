@@ -19,7 +19,7 @@
     day: { sky: '#ffffff', ground: '#8aa86a', amb: 2.1, sun: '#fff3d6', sunI: 2.0, fire: 2 }
   };
   var TINT = {   // ground, far trees, near trees
-    camp: { dusk: ['#3d5a48', '#1f3b3a', '#2b4f43'], night: ['#1f3a40', '#0f2230', '#16303a'], dawn: ['#5e6b50', '#3f3f56', '#4a5a4e'], day: ['#8fbf73', '#3f7d57', '#4f9462'] },
+    camp: { dusk: ['#5a8562', '#2f5a55', '#3f7560'], night: ['#1f3a40', '#0f2230', '#16303a'], dawn: ['#5e6b50', '#3f3f56', '#4a5a4e'], day: ['#8fbf73', '#3f7d57', '#4f9462'] },
     cabin: { dusk: ['#b9bfe0', '#2c4a5c', '#3a5f6a'], night: ['#7f92c8', '#1c3148', '#26425a'], dawn: ['#f1d9da', '#4a5670', '#5a6c7c'], day: ['#ffffff', '#4a7d78', '#5d978c'] }
   };
 
@@ -223,7 +223,7 @@
       fill();
       var cam = ctx.camera, aim = new ctx.THREE.Vector3(0, 1.0, -0.9);
       return {
-        resize: function (w, h) { var wide = w / h; cam.position.set(0, 3.1, wide > 1.25 ? 7.6 : wide > 0.95 ? 8.8 : 10.6); cam.lookAt(aim); },
+        resize: function (w, h) { var wide = w / h; cam.position.set(0, 3.1, wide > 1.75 ? 7.6 : wide > 1.25 ? 8.4 : wide > 0.95 ? 8.8 : 10.6); cam.lookAt(aim); },
         frame: function (t) {
           flicker(made.fire, ctx.still ? 0.4 : t);
           if (!ctx.still) { made.light.intensity = (LOOK[seenSky] || LOOK.dusk).fire * (0.9 + 0.1 * Math.sin(t * 9) + 0.05 * Math.sin(t * 23)); cam.position.x = Math.sin(t * 0.22) * 0.35; cam.lookAt(aim); }

@@ -34,10 +34,10 @@ SEO = {
  "audience": "Groups of 3 to 10 friends for a game night, together or apart",
  "about": [
   "Mafia Camp is a video party game for 3 to 10 friends. Everyone joins one small-tile video call straight from the browser, gets a secret role and plays Mafia (also known as Werewolf) at Camp Moonlake: the Mafia strike at night, and the camp argues it out on camera by day and votes someone onto the bus home.",
-  "There are no accounts: start a camp, share its 4-letter code or link, type a name and play. The call follows the game: at night the Mafia see and hear only each other, and players who are out talk only with the other ghosts."
+  "There are no accounts: start a camp, share its 6-letter code or link, type a name and play. The call follows the game: at night the Mafia see and hear only each other, and players who are out talk only with the other ghosts."
  ],
  "features": [
-  "No accounts: share a 4-letter code or invite link",
+  "No accounts: share a 6-letter code or invite link",
   "Peer-to-peer video and voice for up to 10 players",
   "Roles: Mafia, Camp Nurse, Ranger, Campers and an optional Prankster",
   "The call follows the game: night, dawn, day, vote and verdict",

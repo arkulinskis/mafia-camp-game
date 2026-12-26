@@ -1,6 +1,7 @@
 // The real call test: N headless Chrome tabs (fake camera + mic) in the local Anvil App Server, each its own player
 // (?mcp=<i> gives each tab its own player key), join one camp through the app's own handshake (the signals table) and play a game with the
 // host skipping ahead. Checks who SENDS video to whom in every phase (the night privacy rule) and saves screenshots.
+//   MIX=1: the last one is a phone in the meeting room (no call at all), the one before is the room's shared screen
 //   node tools/ui/mesh.mjs <app url> <outdir>      env N=3 (players, 3-10)      (ui_test.py --mesh runs it)
 // Needs the internet (STUN). CPU=1 also measures how busy the browser is in the lobby and by day. Prints MESH PASSED or MESH FAILED.
 import { spawn } from 'node:child_process';
@@ -81,7 +82,10 @@ async function busy(pages, label) {
 
 const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Finn', 'Gus', 'Hal', 'Ivy', 'Jo'];
 const S = 'window.MafiaCamp._S';
+const MIX = !!process.env.MIX;
+const kind = (i) => (MIX ? (i === N - 1 ? 'phone' : i === N - 2 ? 'screen' : '') : '');
 const sending = `(() => { let n = 0; ${S}.conns.forEach(c => { const pc = c.pc; if (pc && pc.getSenders().some(s => s.track)) n++; }); return n; })()`;
+const targets = `(() => { const v = ${S}.view, out = []; ${S}.conns.forEach(c => { if (c.pc && c.pc.getSenders().some(s => s.track)) { const p = v.players.find(x => x.pid === c.pid); out.push(p ? p.name : '?'); } }); return out; })()`;
 const streams = `(() => { let n = 0; ${S}.conns.forEach(c => { if (c.up && c.stream) n++; }); return n; })()`;
 const frames = `[...document.querySelectorAll('.tile:not(.me) video')].filter(v => v.videoWidth > 0).length`;
 const phase = `(${S}.view && ${S}.view.phase)`;
@@ -102,22 +106,23 @@ try {
   const code = await pages[0].eval(`${S}.code`);
   say('camp ' + code);
   for (let i = 1; i < N; i++) {
-    await pages[i].go(`${URL}/?mcp=${i}#${code}`);
+    await pages[i].go(`${URL}/?mcp=${i}#${code}${kind(i) ? '/' + kind(i) : ''}`);
     await pages[i].waitFor(`window.UI_READY && document.querySelector('.join-card')`, 90000, 'home p' + i);
     await pages[i].eval(join(NAMES[i]));
   }
-  const t0 = Date.now();
-  for (const p of pages) await p.waitFor(`${streams} === ${N - 1}`, 120000, `p${p.i}: all streams`);
-  say(`mesh: ${N} players connected to ${N - 1} others in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  const t0 = Date.now(), all = pages.filter((p) => kind(p.i) !== 'phone'), M = all.length;
+  for (const p of all) await p.waitFor(`${streams} === ${M - 1}`, 120000, `p${p.i}: all streams`);
+  say(`mesh: ${M} cameras connected to ${M - 1} others in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await sleep(2500);
-  for (const p of pages) check(await p.eval(frames) === N - 1 && await p.eval(sending) === N - 1, `lobby p${p.i}: sees ${N - 1} videos, sends to ${N - 1}`);
+  for (const p of all) check(await p.eval(frames) === M - 1 && await p.eval(sending) === M - 1, `lobby p${p.i}: sees ${M - 1} videos, sends to ${M - 1}`);
+  if (MIX) check(await pages[N - 1].eval(`${S}.conns.size === 0 && !${S}.stream`) === true, 'the phone has no call and no microphone (no echo)');
   await busy(pages, 'lobby');
   await pages[0].shot('lobby-desktop');
   await pages[1].shot('lobby-phone', true);
 
   await pages[0].eval(`[...document.querySelectorAll('.p-lobby button')].find(b => /Start the game/.test(b.textContent)).click(), 1`);
   await pages[0].waitFor(`${phase} === 'roles'`, 20000, 'roles');
-  for (const p of pages) await p.waitFor(`${phase} === 'roles' && ${S}.view.my.role`, 20000, `p${p.i} role`);
+  for (const p of pages) await p.waitFor(`${phase} === 'roles' && (${S}.view.my.role || ${S}.view.my.kind === 'screen')`, 20000, `p${p.i} role`);
   const roles = {};
   for (const p of pages) roles[p.i] = await p.eval(`${S}.view.my.role`);
   say('roles: ' + JSON.stringify(roles));
@@ -132,7 +137,9 @@ try {
     await sleep(2500);  // every browser re-routes on its next poll
     for (const p of pages) {
       const n = await p.eval(sending);
-      const want = target === 'night' ? (roles[p.i] === 'mafia' ? mafia.length - 1 : 0) : N - 1;
+      const callers = mafia.filter((i) => kind(i) !== 'phone');
+      const want = kind(p.i) === 'phone' ? 0 : target === 'night' ? (roles[p.i] === 'mafia' ? callers.length - 1 : 0) : M - 1;
+      if (target === 'night' && n) { const to = await p.eval(targets); check(to.every((x) => mafia.some((i) => NAMES[i] === x)), `night p${p.i}: only to ${to.join(', ')}, all Mafia`); }
       check(n === want, `${target} p${p.i} (${roles[p.i]}): sends to ${n} (expect ${want})`);
     }
     if (target === 'night') { await pages[0].shot('night'); await pages[1].shot('night-phone', true); }

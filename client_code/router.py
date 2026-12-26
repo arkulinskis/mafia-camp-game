@@ -88,8 +88,6 @@ def _page(name, args, code):
 def open_room():
     """Called through the engine once this browser is in a camp (create or join worked)."""
     window.UI_READY = False
-    v = mc.view() or {}
-    window.document.title = "Practice | Mafia Camp" if v.get("practice") else "Camp %s | %s" % (v.get("code") or "", mc.words(v)["brand"])
     from .Pages.Room import Room
     page = Room()
     _r["page"] = "room"
